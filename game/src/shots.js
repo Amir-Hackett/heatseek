@@ -9,7 +9,7 @@ export function prepareShot(app, params) {
   const at = Number(params.get('t') ?? 0);
   if (shot === 'title') {
     app.mode = 'title';
-    app.demo = newRun(seed);
+    app.demo = newRun(seed, 0, true);
     playTo(app.demo, at || 5.5);
     app.clock = app.demo.t;
   } else if (shot === 'play') {

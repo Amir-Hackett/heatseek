@@ -44,19 +44,19 @@ export function drawTitle(ctx, demo, clock) {
   glow(ctx, 205, 400 + bob, 170, GOLD, 0.35);
   drawPip(ctx, 205, 452 + bob, { scale: 4.1, t: clock * 0.6, glow: 6, mood: 'happy', lookX: 0.6, lookY: -1 });
 
-  titleText(ctx, 'BRIGHT', 405, 372, 104);
-  titleText(ctx, 'BAIT', 405, 468, 104);
+  titleText(ctx, 'BRIGHT', 405, 392, 100);
+  titleText(ctx, 'BAIT', 405, 480, 100);
 
   const [a, b] = HOOK.split('. ');
-  label(ctx, `${a}.`, 412, 506, 25, '#ffffff', 'left', 800);
-  label(ctx, b, 412, 538, 25, GOLD, 'left', 800);
+  label(ctx, `${a}.`, 412, 514, 25, '#ffffff', 'left', 800);
+  label(ctx, b, 412, 545, 25, GOLD, 'left', 800);
 
   const pulse = 0.75 + 0.25 * Math.sin(clock * 5);
   ctx.globalAlpha = pulse;
-  keycap(ctx, 760, 410, 46, 'left', true);
-  keycap(ctx, 814, 410, 46, 'right', true);
+  keycap(ctx, 690, 446, 46, 'left', true);
+  keycap(ctx, 744, 446, 46, 'right', true);
   ctx.globalAlpha = 1;
-  label(ctx, 'TO DIVE', 845, 410, 28, '#ffffff', 'left');
+  label(ctx, 'TO DIVE', 776, 446, 30, '#ffffff', 'left');
 
   // One thin strip of true totals.
   ctx.fillStyle = 'rgba(10,2,30,0.85)';

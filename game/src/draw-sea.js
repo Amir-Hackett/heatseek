@@ -17,13 +17,12 @@ const mix = (a, b, k) => {
 };
 
 function water(t) {
-  const z = Math.min(3, Math.floor(t / 20) + (t >= 50 ? 1 : 0));
   const zi = t < 20 ? 0 : t < 40 ? 1 : t < 50 ? 2 : 3;
   const from = ZONES[zi].from;
   const to = zi < 3 ? ZONES[zi + 1].from : RUN_SECONDS;
   const k = Math.max(0, Math.min(1, ((t - from) / (to - from) - 0.75) * 4));
   const next = WATER[Math.min(3, zi + 1)];
-  return [mix(WATER[zi][0], next[0], k), mix(WATER[zi][1], next[1], k), z];
+  return [mix(WATER[zi][0], next[0], k), mix(WATER[zi][1], next[1], k)];
 }
 
 // Marine snow: fixed flecks drifting with time, so every frame is a function of the clock alone.
@@ -114,7 +113,7 @@ export function drawRunScene(ctx, run, o = {}) {
     else drawEel(ctx, e.x, e.y, opt);
   }
   for (const d of run.drops) drawDrop(ctx, d);
-  for (const s of run.shots) drawShot(ctx, s);
+  if (!o.hidePip) for (const s of run.shots) drawShot(ctx, s);
   for (const h of run.hazards) (h.kind === 'drip' ? drawDrip : drawSpark)(ctx, h);
 
   if (!o.hidePip) {
@@ -138,7 +137,7 @@ export function drawRunScene(ctx, run, o = {}) {
     const r = 230 + pip.glow * 22;
     const g = ctx.createRadialGradient(pip.x, PIP.y - 40, r * 0.3, pip.x, PIP.y - 40, r * 2.6);
     g.addColorStop(0, 'rgba(10,0,30,0)');
-    g.addColorStop(1, 'rgba(10,0,30,0.55)');
+    g.addColorStop(1, 'rgba(10,0,30,0.4)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   }

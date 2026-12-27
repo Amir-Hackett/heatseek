@@ -6,10 +6,10 @@ import { scoreHunter, scoreCloseCall, scoreInkBank, scoreSurvivor, popup } from 
 
 export const STEP = 1 / 60;
 
-/** A new run from a seed. Only the best score carries over from the last one. */
-export function newRun(seed, best = 0) {
+/** A new run from a seed. Only the best score carries over from the last one. `attract` is the title's demo shoal. */
+export function newRun(seed, best = 0, attract = false) {
   const run = {
-    seed, rng: makeRng(seed), t: 0, zone: 0, zoneT: 0, wave: 0, nextId: 1,
+    seed, rng: makeRng(seed), t: 0, attract, zone: 0, zoneT: 0, wave: 0, nextId: 1,
     pip: newPip(), hearts: HEARTS, score: 0, best, newBest: false,
     shots: [], enemies: [], hazards: [], drops: [], popups: [], particles: [],
     sparkClock: 1.6, diveClock: 2.4, waveClock: 0, shake: 0, flash: 0,
@@ -46,10 +46,11 @@ export function stepRun(run, input, dt = STEP) {
   if (input.ink && !run.inkWas && pip.inkCd <= 0) {
     const g = pip.glow;
     scoreInkBank(run, squirtInkCloud(run), g);
+    if (g > 0) run.events.push('bank');
     burst(run, pip.x, PIP.y - 10, 26, 'ink', 240);
   }
   run.inkWas = !!input.ink;
-  autoFireInk(run, dt);
+  if (!run.attract) autoFireInk(run, dt);
   moveShoal(run, dt);
   huntPip(run, dt);
   moveInk(run, dt);
@@ -109,7 +110,7 @@ function moveHazards(run, dt) {
     }
     const gap = gapToPip(pip, h.x, h.y, h.r);
     if (gap < 0) {
-      if (pip.inv <= 0) { hurtPip(run, h.kind === 'drip' ? 'STUNG BY A DRIP' : 'ZAPPED BY A SPARK'); continue; }
+      if (pip.inv <= 0 && !run.attract) { hurtPip(run, h.kind === 'drip' ? 'STUNG BY A DRIP' : 'ZAPPED BY A SPARK'); continue; }
     } else if (gap < CLOSE_CALL_PX && pip.inv <= 0) h.near = true;
     if (h.near && !h.paid && h.y > PIP.y + 34) { h.paid = true; scoreCloseCall(run, h); }
     if (h.y < H + 20 && h.x > -20 && h.x < W + 20) keep.push(h);
@@ -127,6 +128,7 @@ function moveDrops(run, dt) {
     if (Math.hypot(d.x - pip.x, d.y - PIP.y) < DROP.catchR) {
       brighten(pip);
       run.stats.maxGlow = Math.max(run.stats.maxGlow, pip.glow);
+      run.popups = run.popups.filter((p) => p.tone !== 'glow');
       popup(run, pip.glow >= MAX_GLOW ? 'MAX GLOW x9' : `GLOW x${glowMultiplier(pip.glow)}`, pip.x, PIP.y - 70, 'glow', 26);
       burst(run, d.x, d.y, 8, 'glow', 120);
       run.events.push('catch');
@@ -141,7 +143,7 @@ function diversBite(run) {
   const pip = run.pip;
   for (const e of run.enemies) {
     if (e.state !== 'dive') continue;
-    if (pip.inv > 0) return;
+    if (pip.inv > 0 || run.attract) return;
     if (gapToPip(pip, e.x, e.y, HUNTERS[e.kind].r) < 0) {
       run.enemies = run.enemies.filter((o) => o !== e);
       burst(run, e.x, e.y, 14, 'hunter', 200);

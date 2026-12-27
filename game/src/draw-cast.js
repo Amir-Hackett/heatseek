@@ -49,21 +49,42 @@ export function drawPip(ctx, x, y, o = {}) {
   if (g > 0) glow(ctx, hx, hy, (34 + g * 9) * s, GOLD, 0.12 + g * 0.05);
   ctx.globalAlpha = alpha;
 
-  // Arms: six tapered chains of beads, curling at the tips, inside the skirt circle the hit test uses.
-  for (let i = 0; i < 6; i++) {
+  // Arms: six tapered, curling arms with suckers, inside the skirt circle the hit test uses. Outer arms first, darker.
+  for (const i of [0, 5, 1, 4, 2, 3]) {
     const side = i - 2.5;
-    const bx = x + side * 6 * s;
-    const by = y + 10 * s;
+    const bx = x + side * 4.6 * s;
+    const by = y + 8 * s;
     const dir = side / 2.5;
-    for (let k = 0; k <= 9; k++) {
-      const u = k / 9;
-      const wave = Math.sin(t * 7 + i * 1.3 + u * 4) * 5 * s * u;
-      const px = bx + dir * u * 20 * s + wave;
-      const py = by + u * 26 * s - u * u * u * 6 * s;
-      const r = (7.5 - 5.2 * u) * s;
-      ctx.fillStyle = k % 3 === 2 && u > 0.2 ? '#ffb3dc' : '#e8248a';
+    const pts = [];
+    for (let k = 0; k <= 12; k++) {
+      const u = k / 12;
+      const wave = Math.sin(t * 7 + i * 1.3 + u * 4) * 3.5 * s * u;
+      pts.push([bx + dir * u * 12 * s + wave + dir * u * u * u * 5 * s, by + u * 27 * s - u * u * u * 7 * s, (8.6 - 6.8 * u) * s]);
+    }
+    const left = [];
+    const right = [];
+    for (let k = 0; k < pts.length; k++) {
+      const a = pts[Math.max(0, k - 1)];
+      const b = pts[Math.min(pts.length - 1, k + 1)];
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      const n = Math.hypot(dx, dy) || 1;
+      const w = pts[k][2] / 2;
+      left.push([pts[k][0] - (dy / n) * w, pts[k][1] + (dx / n) * w]);
+      right.push([pts[k][0] + (dy / n) * w, pts[k][1] - (dx / n) * w]);
+    }
+    ctx.fillStyle = Math.abs(side) > 2 ? '#b8126a' : Math.abs(side) > 1 ? '#d61b7e' : '#ee2f92';
+    ctx.beginPath();
+    ctx.moveTo(left[0][0], left[0][1]);
+    for (const p of left) ctx.lineTo(p[0], p[1]);
+    const tip = pts[pts.length - 1];
+    ctx.arc(tip[0], tip[1], tip[2] / 2, 0, Math.PI * 2);
+    for (let k = right.length - 1; k >= 0; k--) ctx.lineTo(right[k][0], right[k][1]);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffc0e2';
+    for (const k of [4, 7, 10]) {
       ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.arc(pts[k][0], pts[k][1] + pts[k][2] * 0.18, pts[k][2] * 0.2, 0, Math.PI * 2);
       ctx.fill();
     }
   }

@@ -15,7 +15,7 @@ const params = new URLSearchParams(location.search);
 const fixedSeed = params.has('seed') ? Number(params.get('seed')) || 1 : 0;
 let seedCounter = fixedSeed || (Math.floor(Math.random() * 1e9) + 1);
 
-const app = { mode: 'title', demo: newRun(seedCounter + 7777), run: null, best: loadBest(), clock: 0, keys: { left: false, right: false, down: false } };
+const app = { mode: 'title', demo: newRun(seedCounter + 7777, 0, true), run: null, best: loadBest(), clock: 0, keys: { left: false, right: false, down: false } };
 app.demo.best = 0;
 window.__brightBait = app;
 
@@ -69,13 +69,13 @@ function tick() {
   app.clock += STEP;
   if (app.mode === 'title') {
     stepRun(app.demo, autopilot(app.demo));
-    if (app.demo.over && app.demo.overT > 1.5) { app.demo = newRun(app.demo.seed + 1); }
+    if (app.demo.over || app.demo.t > 19) { app.demo = newRun(app.demo.seed + 1, 0, true); }
     return;
   }
   const run = app.run;
   const before = Math.ceil(secondsLeft(run));
   stepRun(run, app.mode === 'play' ? { left: app.keys.left, right: app.keys.right, ink: app.keys.down } : {});
-  for (const ev of run.events) playSfx(ev === 'ink' && run.stats.banks && run.pip.glow === 0 ? 'bank' : ev, run.pip.glow);
+  for (const ev of run.events) playSfx(ev, run.pip.glow);
   if (app.mode === 'play') {
     const now = Math.ceil(secondsLeft(run));
     if (now !== before && now <= 10 && now > 0) playSfx('tick');
