@@ -69,7 +69,7 @@ function hiss(f0, f1, dur, vol, q = 1) {
 }
 
 /** Play the sound for one game event. */
-export function playSfx(name, glow = 0) {
+export function playSfx(name, heat = 0) {
   if (!ac || muted) return;
   switch (name) {
     case 'blast': {
@@ -79,25 +79,27 @@ export function playSfx(name, glow = 0) {
       tone('square', 1400, 420, 0.06, 0.018);
       break;
     }
-    case 'pop': tone('square', 620, 140, 0.14, 0.09); hiss(3000, 600, 0.12, 0.08, 2); break;
-    case 'thud': tone('triangle', 300, 200, 0.06, 0.08); break;
+    // An alien goes up: a noise crack over a falling square tone.
+    case 'pop': hiss(2400, 200, 0.28, 0.2, 0.7); tone('square', 440, 60, 0.22, 0.07); break;
+    case 'thud': tone('square', 220, 160, 0.05, 0.05); break;
+    // A heat cell: a two-note blip that climbs with the heat.
     case 'catch': {
-      const base = 520 * Math.pow(2, glow / 12 * 2);
-      tone('sine', base, base * 1.01, 0.09, 0.12);
-      tone('sine', base * 1.5, base * 1.5, 0.12, 0.08, 0.05);
+      const base = 660 * Math.pow(2, heat / 6);
+      tone('square', base, base, 0.05, 0.05);
+      tone('square', base * 1.5, base * 1.5, 0.07, 0.05, 0.05);
       break;
     }
-    case 'cloak': hiss(1800, 160, 0.45, 0.25, 0.8); tone('sine', 220, 90, 0.35, 0.12); break;
-    case 'bank': [523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, f, 0.16, 0.12, i * 0.06)); break;
-    case 'hit': tone('sawtooth', 180, 40, 0.45, 0.22); hiss(900, 80, 0.4, 0.2); break;
-    case 'close': tone('sine', 1500, 2200, 0.08, 0.07); break;
-    case 'warn': tone('square', 880, 880, 0.07, 0.05); tone('square', 880, 880, 0.07, 0.05, 0.12); break;
-    case 'lunge': hiss(400, 3000, 0.3, 0.15, 1.5); break;
-    case 'zone': tone('sine', 196, 194, 1.2, 0.18); tone('sine', 293, 290, 1.2, 0.1, 0.05); break;
-    case 'tick': tone('square', 1320, 1320, 0.04, 0.05); break;
-    case 'surfaced': [392, 494, 587, 784].forEach((f, i) => tone('triangle', f, f, 0.3, 0.14, i * 0.11)); break;
-    case 'eaten': [330, 262, 196, 131].forEach((f, i) => tone('sawtooth', f, f * 0.97, 0.3, 0.1, i * 0.14)); break;
-    case 'start': tone('sine', 330, 660, 0.25, 0.14); break;
+    case 'vent': hiss(3200, 120, 0.5, 0.24, 0.6); tone('triangle', 330, 70, 0.45, 0.12); break;
+    case 'bank': [523, 784, 1046, 1568].forEach((f, i) => tone('square', f, f, 0.08, 0.06, i * 0.05)); break;
+    case 'hit': hiss(1400, 60, 0.55, 0.3, 0.5); tone('sawtooth', 160, 30, 0.5, 0.2); break;
+    case 'close': tone('square', 1800, 2600, 0.05, 0.04); break;
+    case 'warn': tone('square', 1046, 1046, 0.06, 0.05); tone('square', 784, 784, 0.06, 0.05, 0.1); break;
+    case 'lunge': hiss(300, 4000, 0.32, 0.16, 1.4); break;
+    case 'zone': [262, 330, 392].forEach((f, i) => tone('square', f, f * 2, 0.18, 0.06, i * 0.09)); break;
+    case 'tick': tone('square', 1568, 1568, 0.03, 0.04); break;
+    case 'survived': [523, 659, 784, 1046, 1318].forEach((f, i) => tone('square', f, f, 0.16, 0.07, i * 0.09)); break;
+    case 'downed': hiss(1000, 40, 1.0, 0.3, 0.4); [392, 330, 262, 196].forEach((f, i) => tone('square', f, f * 0.94, 0.22, 0.06, 0.1 + i * 0.16)); break;
+    case 'start': tone('square', 262, 1046, 0.22, 0.07); break;
     default: break;
   }
 }

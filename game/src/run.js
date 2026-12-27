@@ -1,8 +1,9 @@
-// One 60-second dive: rising zones, hits, glow, game over and a clean restart. Pure and seeded: no DOM, no clock.
-import { RUN_SECONDS, ZONES, HUNTERS, HEARTS, PIP, CLOAK, SHOT, DROP, CLOSE_CALL_PX, MAX_GLOW, W, H, zoneAt, glowMultiplier } from './rules.js';
-import { newPip, flyPip, autoFireBlaster, cloakAndBank, brighten, gapToPip } from './pip.js';
-import { spawnHorde, moveHorde, huntPip } from './horde.js';
-import { scoreHunter, scoreCloseCall, scoreCloakBank, scoreSurvivor, popup } from './shine-score.js';
+// One 60-second sortie: rising sectors, hits, heat, game over and a clean restart. Pure and seeded: no DOM, no clock.
+import { RUN_SECONDS, ZONES, HUNTERS, HEARTS, SHIP, VENT, DROP, CLOSE_CALL_PX, MAX_HEAT, W, H, zoneAt, heatMultiplier } from './rules.js';
+import { newShip, flyShip, autoFireCannon, ventHeat, heatUp, gapToShip } from './ship.js';
+import { spawnHorde, moveHorde, huntShip } from './horde.js';
+import { scoreHunter, scoreCloseCall, scoreVent, scoreSurvivor, popup } from './heat-score.js';
+import { SPRITES, maskGap, alienFrame, hazardSprite } from './pixels.js';
 
 export const STEP = 1 / 60;
 
@@ -10,17 +11,17 @@ export const STEP = 1 / 60;
 export function newRun(seed, best = 0, attract = false) {
   const run = {
     seed, rng: makeRng(seed), t: 0, attract, zone: 0, zoneT: 0, wave: 0, nextId: 1,
-    pip: newPip(), hearts: HEARTS, score: 0, best, newBest: false,
+    ship: newShip(), hearts: HEARTS, score: 0, best, newBest: false,
     shots: [], enemies: [], hazards: [], drops: [], popups: [], particles: [],
     sparkClock: 1.6, diveClock: 2.4, waveClock: 0, shake: 0, flash: 0,
-    over: false, overT: 0, reason: '', cause: '', events: [], cloakWas: false,
-    stats: { kills: 0, maxGlow: 0, banks: 0, bestBank: 0, closeCalls: 0, hits: 0, zoneReached: 0 },
+    over: false, overT: 0, reason: '', cause: '', events: [], ventWas: false,
+    stats: { kills: 0, maxHeat: 0, banks: 0, bestBank: 0, closeCalls: 0, hits: 0, zoneReached: 0 },
   };
   spawnHorde(run);
   return run;
 }
 
-/** Advance the run by one fixed step with this step's input {left, right, cloak}. */
+/** Advance the run by one fixed step with this step's input {left, right, vent}. */
 export function stepRun(run, input, dt = STEP) {
   run.events.length = 0;
   ageEffects(run, dt);
@@ -41,18 +42,18 @@ export function stepRun(run, input, dt = STEP) {
     if (run.waveClock > 0.7) { run.waveClock = 0; spawnHorde(run); }
   }
 
-  const pip = run.pip;
-  flyPip(pip, input, dt);
-  if (input.cloak && !run.cloakWas && pip.cloakCd <= 0) {
-    const g = pip.glow;
-    scoreCloakBank(run, cloakAndBank(run), g);
+  const ship = run.ship;
+  flyShip(ship, input, dt);
+  if (input.vent && !run.ventWas && ship.ventCd <= 0) {
+    const g = ship.heat;
+    scoreVent(run, ventHeat(run), g);
     if (g > 0) run.events.push('bank');
-    burst(run, pip.x, PIP.y - 10, 26, 'cloak', 240);
+    burst(run, ship.x, SHIP.y - 10, 26, 'vent', 240);
   }
-  run.cloakWas = !!input.cloak;
-  if (!run.attract) autoFireBlaster(run, dt);
+  run.ventWas = !!input.vent;
+  if (!run.attract) autoFireCannon(run, dt);
   moveHorde(run, dt);
-  huntPip(run, dt);
+  huntShip(run, dt);
   moveBolts(run, dt);
   moveHazards(run, dt);
   moveDrops(run, dt);
@@ -61,7 +62,7 @@ export function stepRun(run, input, dt = STEP) {
   if (!run.over && run.t >= RUN_SECONDS) {
     run.t = RUN_SECONDS;
     const pts = scoreSurvivor(run);
-    endRun(run, 'surfaced', `SURVIVED +${pts}`);
+    endRun(run, 'survived', `SURVIVED +${pts}`);
   }
   return run;
 }
@@ -73,7 +74,7 @@ function moveBolts(run, dt) {
     let hit = null;
     for (const e of run.enemies) {
       if (e.y < 20) continue;
-      if (Math.hypot(e.x - s.x, e.y - s.y) < HUNTERS[e.kind].r + SHOT.r) { hit = e; break; }
+      if (maskGap(SPRITES.bolt, s.x, s.y, alienFrame(e), e.x, e.y, 1) <= 0) { hit = e; break; }
     }
     if (hit) {
       hit.hp--;
@@ -96,40 +97,40 @@ function popHunter(run, e) {
 }
 
 function moveHazards(run, dt) {
-  const pip = run.pip;
+  const ship = run.ship;
   const keep = [];
   for (const h of run.hazards) {
     h.t += dt;
     h.x += h.vx * dt;
     if (h.kind === 'drip') h.x += Math.cos(h.t * 3 + h.phase) * 40 * dt;
     h.y += h.vy * dt;
-    if (pip.cloakT > 0 && Math.hypot(h.x - pip.x, h.y - (PIP.y - 10)) < CLOAK.cloudR) {
-      burst(run, h.x, h.y, 4, 'cloak', 80);
+    if (ship.ventT > 0 && Math.hypot(h.x - ship.x, h.y - (SHIP.y - 10)) < VENT.fieldR) {
+      burst(run, h.x, h.y, 4, 'vent', 80);
       run.events.push('swallow');
       continue;
     }
-    const gap = gapToPip(pip, h.x, h.y, h.r);
-    if (gap < 0) {
-      if (pip.inv <= 0 && !run.attract) { hurtPip(run, h.kind === 'drip' ? 'MELTED BY ACID' : 'ZAPPED BY PLASMA'); continue; }
-    } else if (gap < CLOSE_CALL_PX && pip.inv <= 0) h.near = true;
-    if (h.near && !h.paid && h.y > PIP.y + 34) { h.paid = true; scoreCloseCall(run, h); }
+    const gap = gapToShip(ship, hazardSprite(h), h.x, h.y, CLOSE_CALL_PX);
+    if (gap <= 0) {
+      if (ship.inv <= 0 && !run.attract) { hurtShip(run, h.kind === 'drip' ? 'MELTED BY ACID' : 'HIT BY PLASMA'); continue; }
+    } else if (gap < CLOSE_CALL_PX && ship.inv <= 0) h.near = true;
+    if (h.near && !h.paid && h.y > SHIP.y + 34) { h.paid = true; scoreCloseCall(run, h); }
     if (h.y < H + 20 && h.x > -20 && h.x < W + 20) keep.push(h);
   }
   run.hazards = keep;
 }
 
 function moveDrops(run, dt) {
-  const pip = run.pip;
+  const ship = run.ship;
   const keep = [];
   for (const d of run.drops) {
     d.t += dt;
     d.y += DROP.fall * dt;
     d.x += Math.sin(d.t * 2.5) * 30 * dt;
-    if (Math.hypot(d.x - pip.x, d.y - PIP.y) < DROP.catchR) {
-      brighten(pip);
-      run.stats.maxGlow = Math.max(run.stats.maxGlow, pip.glow);
-      if (pip.glow >= MAX_GLOW) popup(run, `MAX SHINE x${glowMultiplier(MAX_GLOW)}`, pip.x, PIP.y - 82, 'glow', 26);
-      burst(run, d.x, d.y, 12, 'glow', 160);
+    if (Math.hypot(d.x - ship.x, d.y - SHIP.y) < DROP.catchR) {
+      heatUp(ship);
+      run.stats.maxHeat = Math.max(run.stats.maxHeat, ship.heat);
+      if (ship.heat >= MAX_HEAT) popup(run, `MAX HEAT x${heatMultiplier(MAX_HEAT)}`, ship.x, SHIP.y - 82, 'heat', 3);
+      burst(run, d.x, d.y, 12, 'heat', 160);
       run.events.push('catch');
       continue;
     }
@@ -139,35 +140,35 @@ function moveDrops(run, dt) {
 }
 
 function diversBite(run) {
-  const pip = run.pip;
+  const ship = run.ship;
   for (const e of run.enemies) {
     if (e.state !== 'dive') continue;
-    if (pip.inv > 0 || run.attract) return;
-    if (gapToPip(pip, e.x, e.y, HUNTERS[e.kind].r) < 0) {
+    if (ship.inv > 0 || run.attract) return;
+    if (gapToShip(ship, alienFrame(e), e.x, e.y, 1) <= 0) {
       run.enemies = run.enemies.filter((o) => o !== e);
       burst(run, e.x, e.y, 14, 'hunter', 200);
-      hurtPip(run, `RAMMED BY A ${HUNTERS[e.kind].name}`);
+      hurtShip(run, `RAMMED BY A ${HUNTERS[e.kind].name}`);
       return;
     }
   }
 }
 
-/** Pip is hit: a heart and all unbanked shine are lost. No hearts left ends the run. */
-function hurtPip(run, cause) {
-  const pip = run.pip;
+/** The fighter is hit: a shield and all unvented heat are lost. No shields left ends the run. */
+function hurtShip(run, cause) {
+  const ship = run.ship;
   run.hearts--;
   run.stats.hits++;
-  const lost = pip.glow;
-  pip.glow = 0;
-  pip.inv = PIP.invuln;
-  pip.hitT = 0.6;
+  const lost = ship.heat;
+  ship.heat = 0;
+  ship.inv = SHIP.invuln;
+  ship.hitT = 0.6;
   run.shake = 14;
   run.flash = 0.25;
   run.cause = cause;
-  popup(run, lost > 0 ? `OUCH! SHINE x${lost + 1} LOST` : 'OUCH!', pip.x, PIP.y - 92, 'hurt', 26);
-  burst(run, pip.x, PIP.y, 20, 'pip', 260);
+  popup(run, lost > 0 ? `SHIELD DOWN · HEAT x${lost + 1} LOST` : 'SHIELD DOWN', ship.x, SHIP.y - 92, 'hurt', 3);
+  burst(run, ship.x, SHIP.y, 20, 'ship', 260);
   run.events.push('hit');
-  if (run.hearts <= 0) endRun(run, 'eaten', cause);
+  if (run.hearts <= 0) endRun(run, 'downed', cause);
 }
 
 /** Game over, by surviving the minute or by losing every heart. */
@@ -178,7 +179,7 @@ export function endRun(run, reason, cause) {
   run.overT = 0;
   run.stats.zoneReached = run.zone;
   if (run.score > run.best) { run.best = run.score; run.newBest = true; }
-  run.events.push(reason === 'surfaced' ? 'surfaced' : 'eaten');
+  run.events.push(reason);
 }
 
 /** Restart: a clean run, carrying only the best score. */

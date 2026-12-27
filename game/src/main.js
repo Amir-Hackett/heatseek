@@ -1,10 +1,10 @@
-// Boot: title (over a live demo dive) → 60-second run → game over → restart. Fixed 60 Hz steps, drawn every frame.
+// Boot: title (over a live demo sortie) → 60-second run → game over → restart. Fixed 60 Hz steps, drawn every frame.
 import { W, H } from './rules.js';
 import { newRun, stepRun, restartRun, secondsLeft, STEP } from './run.js';
 import { autopilot } from './autopilot.js';
-import { drawRunScene } from './draw-space.js';
-import { drawHud } from './draw-hud.js';
-import { drawTitle, drawGameOver } from './draw-screens.js';
+import { drawRunScene } from './draw-scene.js';
+import { drawPanel } from './draw-panel.js';
+import { drawTitle, drawGameOver } from './draw-cabinet.js';
 import { prepareShot } from './shots.js';
 import { unlockSound, playSfx, toggleMute } from './sfx.js';
 import { startMusic, musicFollows } from './music.js';
@@ -17,13 +17,13 @@ let seedCounter = fixedSeed || (Math.floor(Math.random() * 1e9) + 1);
 
 const app = { mode: 'title', demo: newRun(seedCounter + 7777, 0, true), run: null, best: loadBest(), clock: 0, keys: { left: false, right: false, down: false } };
 app.demo.best = 0;
-window.__brightBait = app;
+window.__heatseek = app;
 
 function loadBest() {
-  try { return Number(localStorage.getItem('brightbait.best')) || 0; } catch { return 0; }
+  try { return Number(localStorage.getItem('heatseek.best')) || 0; } catch { return 0; }
 }
 function saveBest(v) {
-  try { localStorage.setItem('brightbait.best', String(v)); } catch { /* storage may be blocked */ }
+  try { localStorage.setItem('heatseek.best', String(v)); } catch { /* storage may be blocked */ }
 }
 
 function fit() {
@@ -74,8 +74,8 @@ function tick() {
   }
   const run = app.run;
   const before = Math.ceil(secondsLeft(run));
-  stepRun(run, app.mode === 'play' ? { left: app.keys.left, right: app.keys.right, cloak: app.keys.down } : {});
-  for (const ev of run.events) playSfx(ev, run.pip.glow);
+  stepRun(run, app.mode === 'play' ? { left: app.keys.left, right: app.keys.right, vent: app.keys.down } : {});
+  for (const ev of run.events) playSfx(ev, run.ship.heat);
   if (app.mode === 'play') {
     const now = Math.ceil(secondsLeft(run));
     if (now !== before && now <= 10 && now > 0) playSfx('tick');
@@ -87,11 +87,11 @@ function tick() {
 function render() {
   ctx.clearRect(0, 0, W, H);
   if (app.mode === 'title') {
-    drawRunScene(ctx, app.demo, { clock: app.clock, hidePip: true });
+    drawRunScene(ctx, app.demo, { clock: app.clock, hideShip: true });
     drawTitle(ctx, app.demo, app.clock);
   } else {
     drawRunScene(ctx, app.run, { clock: app.clock });
-    drawHud(ctx, app.run, app.clock);
+    drawPanel(ctx, app.run, app.clock);
     if (app.mode === 'over') drawGameOver(ctx, app.run, app.clock);
   }
 }

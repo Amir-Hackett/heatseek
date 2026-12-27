@@ -1,0 +1,60 @@
+// The fighter at the bottom of the screen: flies on the arrow keys, fires by itself, runs hot, vents heat.
+import { SHIP, SHOT, VENT, MAX_HEAT, W } from './rules.js';
+import { SPRITES, maskGap } from './pixels.js';
+
+/** A fresh fighter in the middle of the bottom of the screen. */
+export function newShip() {
+  return { x: W / 2, vx: 0, fireCd: 0.2, inv: 0, heat: 0, ventCd: 0, ventT: 0, hitT: 0, hotT: 0, side: 0 };
+}
+
+/** Fly left or right: the fighter answers at once and stops at once, with a little easing so it reads as a craft. */
+export function flyShip(ship, input, dt) {
+  const want = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  const target = want * SHIP.speed;
+  const step = SHIP.accel * dt;
+  ship.vx = Math.abs(target - ship.vx) <= step ? target : ship.vx + Math.sign(target - ship.vx) * step;
+  ship.x += ship.vx * dt;
+  const margin = 40;
+  if (ship.x < margin) { ship.x = margin; ship.vx = 0; }
+  if (ship.x > W - margin) { ship.x = W - margin; ship.vx = 0; }
+  ship.inv = Math.max(0, ship.inv - dt);
+  ship.ventCd = Math.max(0, ship.ventCd - dt);
+  ship.ventT = Math.max(0, ship.ventT - dt);
+  ship.hitT = Math.max(0, ship.hitT - dt);
+  ship.hotT = Math.max(0, ship.hotT - dt);
+}
+
+/** The cannon fires by itself from the wing roots, left and right in turn: the player only steers. */
+export function autoFireCannon(run, dt) {
+  const ship = run.ship;
+  ship.fireCd -= dt;
+  if (ship.fireCd > 0) return;
+  ship.fireCd += SHIP.fireEvery;
+  ship.side = ship.side ? 0 : 1;
+  run.shots.push({ x: ship.x + (ship.side ? SHIP.gun : -SHIP.gun), y: SHIP.y - 30, vy: -SHOT.speed });
+  run.events.push('blast');
+}
+
+/** ↓ vents the heat: it is cashed in as points, the fighter runs cold, and the vent field eats nearby fire. */
+export function ventHeat(run) {
+  const ship = run.ship;
+  if (ship.ventCd > 0) return 0;
+  ship.ventCd = VENT.cooldown;
+  ship.ventT = VENT.fieldFor;
+  const g = ship.heat;
+  const banked = VENT.bankPerHeat * (g * (g + 1)) / 2;
+  ship.heat = 0;
+  run.events.push('vent');
+  return banked;
+}
+
+/** One more heat cell: the fighter runs hotter, its multiplier rises, and the aliens hunt it harder. */
+export function heatUp(ship) {
+  ship.heat = Math.min(MAX_HEAT, ship.heat + 1);
+  ship.hotT = 0.5;
+}
+
+/** The gap between the fighter's drawn cells and a sprite at (x, y): 0 or less is a hit. */
+export function gapToShip(ship, sprite, x, y, limit = 40) {
+  return maskGap(SPRITES.ship, ship.x, SHIP.y, sprite, x, y, limit);
+}

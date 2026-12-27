@@ -1,45 +1,44 @@
 // A simple scripted pilot: the screenshots and the tests drive the real run with it.
-import { PIP, W, HUNTERS } from './rules.js';
-import { gapToPip } from './pip.js';
+// It plans with round reaches (fast, and good enough to dodge); the run itself tests hits on the drawn cells.
+import { SHIP, W, HUNTERS } from './rules.js';
 
-/** Pick this step's input: dodge what is coming, drift under star shards, bank shine at `cloakAt`. */
-export function autopilot(run, cloakAt = 5) {
-  const pip = run.pip;
-  let bestX = pip.x;
+/** Pick this step's input: dodge what is coming, drift under heat cells, vent the heat at `ventAt`. */
+export function autopilot(run, ventAt = 5) {
+  const ship = run.ship;
+  let bestX = ship.x;
   let bestCost = Infinity;
   for (const dx of [-170, -110, -60, -25, 0, 25, 60, 110, 170]) {
-    const x = Math.max(40, Math.min(W - 40, pip.x + dx));
+    const x = Math.max(40, Math.min(W - 40, ship.x + dx));
     const edge = Math.max(0, 170 - Math.min(x, W - x)) * 0.01;
     const cost = danger(run, x) + pull(run, x) + Math.abs(dx) * 0.0006 + edge + Math.abs(x - W / 2) * 0.0008;
     if (cost < bestCost) { bestCost = cost; bestX = x; }
   }
-  const input = { left: bestX < pip.x - 6, right: bestX > pip.x + 6, cloak: false };
-  const threat = danger(run, pip.x);
-  if (pip.cloakCd <= 0 && (pip.glow >= cloakAt || (threat > 6 && pip.glow > 0))) input.cloak = true;
+  const input = { left: bestX < ship.x - 6, right: bestX > ship.x + 6, vent: false };
+  const threat = danger(run, ship.x);
+  if (ship.ventCd <= 0 && (ship.heat >= ventAt || (threat > 6 && ship.heat > 0))) input.vent = true;
   return input;
 }
 
+/** A round stand-in for the fighter's cells (slightly squashed: the fighter is wider than it is tall). */
+const reachGap = (x, hx, hy, r) => Math.hypot(hx - x, (hy - SHIP.y) * 1.1) - (SHIP.reach + r);
+
 function danger(run, x) {
-  const pip = run.pip;
-  const probe = { ...pip };
+  const ship = run.ship;
   let cost = 0;
   for (let tau = 0.05; tau <= 0.8; tau += 0.05) {
-    const move = Math.max(-PIP.speed * tau, Math.min(PIP.speed * tau, x - pip.x));
-    probe.x = pip.x + move;
+    const px = ship.x + Math.max(-SHIP.speed * tau, Math.min(SHIP.speed * tau, x - ship.x));
     for (const h of run.hazards) {
-      const hx = h.x + h.vx * tau;
-      const hy = h.y + h.vy * tau;
-      if (gapToPip(probe, hx, hy, h.r) < 10) cost += 1 / (tau + 0.08);
+      if (reachGap(px, h.x + h.vx * tau, h.y + h.vy * tau, h.r) < 12) cost += 1 / (tau + 0.08);
     }
     for (const e of run.enemies) {
       if (e.state !== 'dive') continue;
-      const vy = e.kind === 'comet' ? (e.lunged ? 900 : 0) : e.kind === 'jelly' ? 60 : 270;
-      const ex = e.kind === 'comet' ? e.lane : e.x;
+      const vy = e.kind === 'lancer' ? (e.lunged ? 900 : 0) : e.kind === 'husk' ? 60 : 270;
+      const ex = e.kind === 'lancer' ? e.lane : e.x;
       const ey = e.y + vy * tau;
-      if (e.kind === 'comet' && !e.lunged && Math.abs(probe.x - e.lane) < 64) cost += 3;
-      if (e.kind === 'gobbler' && e.y < PIP.y && PIP.y - e.y < 300 && Math.abs(probe.x - e.x) < 110) cost += 0.6;
-      const margin = e.kind === 'gobbler' ? 75 : 20;
-      if (gapToPip(probe, ex, ey, HUNTERS[e.kind].r) < margin) cost += 1.5 / (tau + 0.08);
+      if (e.kind === 'lancer' && !e.lunged && Math.abs(px - e.lane) < 66) cost += 3;
+      if (e.kind === 'stalker' && e.y < SHIP.y && SHIP.y - e.y < 300 && Math.abs(px - e.x) < 110) cost += 0.6;
+      const margin = e.kind === 'stalker' ? 75 : 20;
+      if (reachGap(px, ex, ey, HUNTERS[e.kind].r) < margin) cost += 1.5 / (tau + 0.08);
     }
   }
   return cost;
@@ -48,7 +47,7 @@ function danger(run, x) {
 function pull(run, x) {
   let best = null;
   for (const d of run.drops) {
-    if (d.y > PIP.y + 10) continue;
+    if (d.y > SHIP.y + 10) continue;
     const dist = Math.abs(d.x - x);
     if (!best || dist < best) best = dist;
   }

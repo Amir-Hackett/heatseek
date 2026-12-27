@@ -1,5 +1,5 @@
 [
   { "name": "1-title.jpg", "query": "?shot=title&seed=3&t=6" },
-  { "name": "2-play.jpg", "query": "?shot=play&seed=8&t=54.3" },
-  { "name": "3-over.jpg", "query": "?shot=end&seed=8" }
+  { "name": "2-play.jpg", "query": "?shot=play&seed=71&t=43.85" },
+  { "name": "3-over.jpg", "query": "?shot=end&seed=71" }
 ]

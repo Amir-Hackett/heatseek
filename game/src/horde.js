@@ -1,12 +1,12 @@
-// The horde: ranks of alien hunters that hold formation, sway as one, spit plasma and peel off to dive at Pip.
-import { ZONES, HUNTERS, HORDE, PIP, W, H, SPARK_R, DRIP_R, HUNGER_PER_GLOW } from './rules.js';
+// The horde: ranks of aliens that hold formation, sway as one, spit fire and peel off to dive at the fighter.
+import { ZONES, HUNTERS, HORDE, SHIP, W, H, SPARK_R, DRIP_R, HUNGER_PER_HEAT } from './rules.js';
 
 /** Which hunter fills each rank in a sector: deeper sectors bring new kinds. */
 export function ranksFor(zone) {
-  if (zone === 0) return ['gobbler', 'gobbler', 'gobbler'];
-  if (zone === 1) return ['jelly', 'gobbler', 'gobbler'];
-  if (zone === 2) return ['comet', 'jelly', 'gobbler'];
-  return ['comet', 'jelly', 'jelly'];
+  if (zone === 0) return ['stalker', 'stalker', 'stalker'];
+  if (zone === 1) return ['husk', 'stalker', 'stalker'];
+  if (zone === 2) return ['lancer', 'husk', 'stalker'];
+  return ['lancer', 'husk', 'husk'];
 }
 
 /** Where a slot of the formation sits now: the whole horde sways and breathes together. */
@@ -27,12 +27,13 @@ export function spawnHorde(run) {
     for (let c = 0; c < HORDE.cols; c++) {
       if (taken.has(r * 100 + c)) continue;
       const kind = kinds[r];
-      const fromLeft = (c + r) % 2 === 0;
+      const s = slotXY(run, c, r);
+      // Warp in: each alien drops straight down its own column into rank, column by column.
       run.enemies.push({
         id: run.nextId++, kind, hp: HUNTERS[kind].hp + (run.zone === 3 ? 1 : 0), c, r,
-        x: fromLeft ? -60 : W + 60, y: -40 - r * 30,
-        state: 'enter', t: -order * 0.07, ex: fromLeft ? -60 : W + 60, ey: -40 - r * 30,
-        flash: 0, aim: 0, lane: 0, seed: run.rng.next(),
+        x: s.x, y: -50 - r * 40,
+        state: 'enter', t: -order * 0.07, ex: s.x, ey: -50 - r * 40,
+        flash: 0, aim: 0, lane: 0, seed: run.rng.next(), turn: 0, turnT: 0, lx: s.x, ly: -50 - r * 40,
       });
       order++;
     }
@@ -53,8 +54,7 @@ export function moveHorde(run, dt) {
     const slot = slotXY(run, e.c, e.r);
     if (e.state === 'enter') {
       const p = ease(e.t / 1.25);
-      const arc = Math.sin(p * Math.PI) * (e.ex < W / 2 ? 90 : -90);
-      e.x = e.ex + (slot.x - e.ex) * p + arc;
+      e.x = e.ex + (slot.x - e.ex) * p;
       e.y = e.ey + (slot.y - e.ey) * p;
       if (e.t >= 1.25) { e.state = 'hold'; e.t = 0; }
     } else if (e.state === 'hold') {
@@ -63,20 +63,39 @@ export function moveHorde(run, dt) {
     } else if (e.state === 'dive') {
       diveStep(run, e, dt, pace, slot);
     }
+    tilt(e, dt);
   }
 }
 
+/**
+ * Divers bank into their swoop: the tilt follows the direction of travel in 15° steps (one pre-turned sprite frame
+ * each, up to 45°), easing one step at a time. Aliens holding rank fly level.
+ */
+function tilt(e, dt) {
+  const vx = (e.x - e.lx) / dt;
+  const vy = (e.y - e.ly) / dt;
+  e.lx = e.x;
+  e.ly = e.y;
+  let want = 0;
+  if (e.state === 'dive' && Math.hypot(vx, vy) > 40) {
+    const deg = (Math.atan2(vx, Math.abs(vy)) * 180) / Math.PI;
+    want = Math.max(-3, Math.min(3, Math.round(deg / 15)));
+  }
+  e.turnT -= dt;
+  if (want !== e.turn && e.turnT <= 0) { e.turn += Math.sign(want - e.turn); e.turnT = 0.06; }
+}
+
 function diveStep(run, e, dt, pace, slot) {
-  const pip = run.pip;
-  if (e.kind === 'gobbler') {
-    // A weaving S-curve that bends toward where Pip is, spitting plasma on the way down.
-    e.lane += Math.sign(pip.x - e.lane) * Math.min(Math.abs(pip.x - e.lane), 45 * dt);
+  const ship = run.ship;
+  if (e.kind === 'stalker') {
+    // A weaving S-curve that bends toward where the fighter is, spitting plasma on the way down.
+    e.lane += Math.sign(ship.x - e.lane) * Math.min(Math.abs(ship.x - e.lane), 45 * dt);
     e.y += 235 * pace * dt;
-    const p = ease((e.y - e.ey) / (PIP.y - e.ey));
+    const p = ease((e.y - e.ey) / (SHIP.y - e.ey));
     e.x = e.ex + (e.lane - e.ex) * p + Math.sin(e.t * 3.4) * 40 * (1 - p * 0.5);
-    if (e.aim > 0 && e.y > e.ey + 50 + (2 - e.aim) * 90 && e.y < PIP.y - 170) { e.aim--; fireSpark(run, e, true); }
+    if (e.aim > 0 && e.y > e.ey + 50 + (2 - e.aim) * 90 && e.y < SHIP.y - 170) { e.aim--; fireSpark(run, e, true); }
     if (e.y > H + 50) returnToRank(e);
-  } else if (e.kind === 'jelly') {
+  } else if (e.kind === 'husk') {
     // Drifts halfway down the sky, weeping acid drips, then rises back to its rank.
     const down = 1.7, up = 1.5;
     if (e.t < down) {
@@ -90,7 +109,7 @@ function diveStep(run, e, dt, pace, slot) {
       if (e.t >= down + up) { e.state = 'hold'; e.t = 0; }
     }
   } else {
-    // The comet shows its lane first (the warning line), slides over it, then lunges straight down.
+    // The lancer shows its lane first (the warning line), slides over it, then lunges straight down.
     const warn = 0.8;
     if (e.t < warn) {
       e.x = e.ex + (e.lane - e.ex) * ease(e.t / (warn * 0.6));
@@ -112,7 +131,7 @@ function returnToRank(e) {
   e.lunged = false;
 }
 
-/** Spit a plasma spark: straight down, or aimed at Pip (more often the brighter Pip shines). */
+/** Spit a plasma spark: straight down, or aimed at the fighter (more often the hotter it runs). */
 export function fireSpark(run, e, aimed) {
   const pace = ZONES[run.zone].pace;
   const speed = 190 * pace;
@@ -120,8 +139,8 @@ export function fireSpark(run, e, aimed) {
   let vy = speed;
   if (aimed) {
     // Aimed, but always mostly downward (at most about 40° off vertical), so plasma never skims along the bottom.
-    const dy = Math.max(60, PIP.y - e.y);
-    const dx = Math.max(-0.85 * dy, Math.min(0.85 * dy, run.pip.x - e.x));
+    const dy = Math.max(60, SHIP.y - e.y);
+    const dx = Math.max(-0.85 * dy, Math.min(0.85 * dy, run.ship.x - e.x));
     const d = Math.hypot(dx, dy);
     vx = (dx / d) * speed;
     vy = (dy / d) * speed;
@@ -130,31 +149,31 @@ export function fireSpark(run, e, aimed) {
   run.events.push('spark');
 }
 
-/** A nebula jelly's acid drip: slow, swaying and wide; it leans toward Pip more often the brighter Pip shines. */
+/** A husk's acid drip: slow, swaying and wide; it leans toward the fighter more often the hotter it runs. */
 export function fireDrip(run, e) {
   const vy = 150 * ZONES[run.zone].pace;
   let vx = 0;
-  if (run.rng.next() < 0.2 + 0.08 * run.pip.glow) {
-    const time = Math.max(0.5, (PIP.y - e.y) / vy);
-    vx = Math.max(-0.6 * vy, Math.min(0.6 * vy, (run.pip.x - e.x) / time));
+  if (run.rng.next() < 0.2 + 0.08 * run.ship.heat) {
+    const time = Math.max(0.5, (SHIP.y - e.y) / vy);
+    vx = Math.max(-0.6 * vy, Math.min(0.6 * vy, (run.ship.x - e.x) / time));
   }
   run.hazards.push({ kind: 'drip', x: e.x, y: e.y + 22, vx, vy, r: DRIP_R, near: false, t: 0, phase: run.rng.next() * 6 });
   run.events.push('drip');
 }
 
-/** The horde's clocks: how often it spits and how often hunters peel off, both sped up by Pip's shine (its hunger). */
-export function huntPip(run, dt) {
+/** The horde's clocks: how often it fires and how often aliens peel off, both sped up by the fighter's heat. */
+export function huntShip(run, dt) {
   const zone = ZONES[run.zone];
-  const hunger = 1 + HUNGER_PER_GLOW * run.pip.glow;
+  const hunger = 1 + HUNGER_PER_HEAT * run.ship.heat;
   const holding = run.enemies.filter((e) => e.state === 'hold');
   run.sparkClock -= dt * hunger;
   if (run.sparkClock <= 0) {
     run.sparkClock += zone.sparkEvery;
-    const shooters = holding.filter((e) => e.kind !== 'comet');
+    const shooters = holding.filter((e) => e.kind !== 'lancer');
     if (shooters.length) {
       const e = shooters[run.rng.int(shooters.length)];
-      if (e.kind === 'jelly') fireDrip(run, e);
-      else fireSpark(run, e, run.rng.next() < 0.12 + 0.08 * run.pip.glow);
+      if (e.kind === 'husk') fireDrip(run, e);
+      else fireSpark(run, e, run.rng.next() < 0.12 + 0.08 * run.ship.heat);
     }
   }
   run.diveClock -= dt * hunger;
@@ -168,14 +187,14 @@ export function huntPip(run, dt) {
   }
 }
 
-/** Send one hunter out of its rank toward Pip. */
+/** Send one alien out of its rank toward the fighter. */
 export function peelOff(run, e) {
   e.state = 'dive';
   e.t = 0;
   e.ex = e.x;
   e.ey = e.y;
-  e.lane = Math.max(60, Math.min(W - 60, run.pip.x));
-  e.aim = e.kind === 'gobbler' ? 2 : e.kind === 'jelly' ? 3 : 0;
+  e.lane = Math.max(60, Math.min(W - 60, run.ship.x));
+  e.aim = e.kind === 'stalker' ? 2 : e.kind === 'husk' ? 3 : 0;
   e.lunged = false;
-  run.events.push(e.kind === 'comet' ? 'warn' : 'dive');
+  run.events.push(e.kind === 'lancer' ? 'warn' : 'dive');
 }
