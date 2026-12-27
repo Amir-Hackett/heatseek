@@ -68,7 +68,7 @@ const CELL = ['..Y..', '.YWY.', 'YWWWY', '.YWY.', '..Y..'];
 const DOT = ['W'];
 
 /** Tilt frames for divers, in degrees: index 3 is level. */
-export const TURNS = [-45, -30, -15, 0, 15, 30, 45];
+export const TURNS = [-36, -24, -12, 0, 12, 24, 36];
 
 /** Build a sprite from rows of colour letters ('.' is empty) at a cell size, with its hit rectangles. */
 export function makeSprite(rows, cell, turns = [0]) {
@@ -92,11 +92,35 @@ function frameOf(rows, cell) {
   return { rows, cell, w, h, rects };
 }
 
-/** Turn a grid by an angle with nearest-cell sampling, the way old cabinets stored pre-rotated sprites. */
+/** Scale2x: double a grid, rounding off stair-steps on diagonals instead of copying blocks. */
+function scale2x(rows) {
+  const h = rows.length, w = rows[0].length;
+  const at = (r, c) => (r < 0 || r >= h || c < 0 || c >= w ? rows[Math.max(0, Math.min(h - 1, r))][Math.max(0, Math.min(w - 1, c))] : rows[r][c]);
+  const out = [];
+  for (let r = 0; r < h; r++) {
+    let top = '', bot = '';
+    for (let c = 0; c < w; c++) {
+      const p = rows[r][c], A = at(r - 1, c), B = at(r, c + 1), C = at(r, c - 1), D = at(r + 1, c);
+      const flat = A === D || C === B;
+      top += !flat && C === A ? C : p;
+      top += !flat && A === B ? B : p;
+      bot += !flat && D === C ? C : p;
+      bot += !flat && B === D ? D : p;
+    }
+    out.push(top, bot);
+  }
+  return out;
+}
+
+/**
+ * Turn a grid by an angle, the way old cabinets stored pre-rotated sprites: the grid is first enlarged 8x with
+ * Scale2x (so thin wings and diagonals stay joined), then each turned cell takes the colour under its centre.
+ */
 function turnRows(rows, deg) {
   const a = (deg * Math.PI) / 180;
   const sw = rows[0].length;
   const sh = rows.length;
+  const big = scale2x(scale2x(scale2x(rows)));
   const n = Math.ceil(Math.hypot(sw, sh));
   const out = [];
   for (let j = 0; j < n; j++) {
@@ -104,9 +128,9 @@ function turnRows(rows, deg) {
     for (let i = 0; i < n; i++) {
       const u = i + 0.5 - n / 2;
       const v = j + 0.5 - n / 2;
-      const su = Math.floor(u * Math.cos(a) + v * Math.sin(a) + sw / 2);
-      const sv = Math.floor(-u * Math.sin(a) + v * Math.cos(a) + sh / 2);
-      line += su >= 0 && su < sw && sv >= 0 && sv < sh ? rows[sv][su] : '.';
+      const su = Math.floor((u * Math.cos(a) + v * Math.sin(a) + sw / 2) * 8);
+      const sv = Math.floor((-u * Math.sin(a) + v * Math.cos(a) + sh / 2) * 8);
+      line += su >= 0 && su < sw * 8 && sv >= 0 && sv < sh * 8 ? big[sv][su] : '.';
     }
     out.push(line);
   }
@@ -126,14 +150,14 @@ function turnRows(rows, deg) {
 }
 
 export const SPRITES = {
-  ship: makeSprite(SHIP, 6),
-  stalker: makeSprite(STALKER, 6, TURNS),
-  husk: makeSprite(HUSK, 6, TURNS),
-  lancer: makeSprite(LANCER, 6, TURNS),
-  bolt: makeSprite(BOLT, 4),
-  plasma: makeSprite(PLASMA, 5),
-  acid: makeSprite(ACID, 5),
-  cell: makeSprite(CELL, 4),
+  ship: makeSprite(SHIP, 7),
+  stalker: makeSprite(STALKER, 7, TURNS),
+  husk: makeSprite(HUSK, 7, TURNS),
+  lancer: makeSprite(LANCER, 7, TURNS),
+  bolt: makeSprite(BOLT, 5),
+  plasma: makeSprite(PLASMA, 6),
+  acid: makeSprite(ACID, 6),
+  cell: makeSprite(CELL, 5),
   dot: makeSprite(DOT, 1),
 };
 

@@ -14,7 +14,7 @@ export function flyShip(ship, input, dt) {
   const step = SHIP.accel * dt;
   ship.vx = Math.abs(target - ship.vx) <= step ? target : ship.vx + Math.sign(target - ship.vx) * step;
   ship.x += ship.vx * dt;
-  const margin = 40;
+  const margin = 48;
   if (ship.x < margin) { ship.x = margin; ship.vx = 0; }
   if (ship.x > W - margin) { ship.x = W - margin; ship.vx = 0; }
   ship.inv = Math.max(0, ship.inv - dt);

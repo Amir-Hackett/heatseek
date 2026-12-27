@@ -33,15 +33,19 @@ export function drawRunScene(ctx, run, o = {}) {
   drawSpace(ctx, clock, blackout ? 0.45 : 1);
   const ship = run.ship;
 
-  // Lancer warning lanes: a blinking column of red cells where the lunge will land.
+  // Lancer warning lanes: red chevrons marching down the lane where the lunge will land.
   for (const e of run.enemies) {
     if (e.kind !== 'lancer' || e.state !== 'dive' || e.lunged) continue;
-    const on = Math.floor(e.t * 16) % 2 === 0;
-    ctx.globalAlpha = 0.14;
+    const march = Math.floor(e.t * 12) % 3;
     ctx.fillStyle = INK.R;
-    ctx.fillRect(e.lane - 30, e.y + 40, 60, H - e.y);
-    ctx.globalAlpha = on ? 0.95 : 0.4;
-    for (let y = e.y + 50; y < H; y += 24) ctx.fillRect(e.lane - 4, Math.round(y), 8, 8);
+    for (let i = 0, y = e.y + 56; y < H - 40; i++, y += 46) {
+      ctx.globalAlpha = (i % 3) === march ? 1 : 0.35;
+      const cx = Math.round(e.lane), cy = Math.round(y);
+      for (let k = 0; k < 3; k++) {
+        ctx.fillRect(cx - 18 + k * 6, cy + k * 6, 6, 6);
+        ctx.fillRect(cx + 12 - k * 6, cy + k * 6, 6, 6);
+      }
+    }
     ctx.globalAlpha = 1;
   }
 
@@ -57,7 +61,7 @@ export function drawRunScene(ctx, run, o = {}) {
     if (ship.heat > 0 && !run.over) {
       const side = ship.x > W - 170 ? -1 : 1;
       const hot = ship.heat >= 5;
-      const x = ship.x + side * 54;
+      const x = ship.x + side * 62;
       drawText(ctx, `x${ship.heat + 1}`, x, SHIP.y - 4, 4, hot ? INK.Y : INK.M, side > 0 ? 'left' : 'right', { glow: 0.7 });
       if (hot) drawText(ctx, 'HUNTED', x, SHIP.y + 26, 2, INK.Y, side > 0 ? 'left' : 'right', { glow: 0.5 });
     }

@@ -7,6 +7,9 @@ export function prepareShot(app, params) {
   const shot = params.get('shot');
   const seed = Number(params.get('seed') ?? 1) || 1;
   const at = Number(params.get('t') ?? 0);
+  // &vent=N: the autopilot holds its heat until xN+1 before venting (5 by default), to show the heat at work.
+  const ventAt = Number(params.get('vent') ?? 5) || 5;
+  const pilot = (run) => autopilot(run, ventAt);
   if (shot === 'title') {
     app.mode = 'title';
     app.demo = newRun(seed, 0, true);
@@ -15,12 +18,12 @@ export function prepareShot(app, params) {
   } else if (shot === 'play') {
     app.mode = 'play';
     app.run = newRun(seed);
-    playTo(app.run, at || 47);
+    playTo(app.run, at || 47, pilot);
     app.clock = app.run.t;
   } else if (shot === 'end') {
     app.mode = 'over';
     app.run = newRun(seed);
-    playTo(app.run, 61);
+    playTo(app.run, 61, pilot);
     for (let i = 0; i < 70; i++) stepRun(app.run, {});
     app.best = app.run.best;
     app.clock = app.run.t + app.run.overT;
@@ -30,7 +33,7 @@ export function prepareShot(app, params) {
   return true;
 }
 
-function playTo(run, t) {
+function playTo(run, t, pilot = autopilot) {
   let guard = 0;
-  while (!run.over && run.t < t - 1e-9 && guard++ < 20000) stepRun(run, autopilot(run), STEP);
+  while (!run.over && run.t < t - 1e-9 && guard++ < 20000) stepRun(run, pilot(run), STEP);
 }

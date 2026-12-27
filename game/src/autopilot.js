@@ -36,8 +36,8 @@ function danger(run, x) {
       const ex = e.kind === 'lancer' ? e.lane : e.x;
       const ey = e.y + vy * tau;
       if (e.kind === 'lancer' && !e.lunged && Math.abs(px - e.lane) < 66) cost += 3;
-      if (e.kind === 'stalker' && e.y < SHIP.y && SHIP.y - e.y < 300 && Math.abs(px - e.x) < 110) cost += 0.6;
-      const margin = e.kind === 'stalker' ? 75 : 20;
+      if (e.kind === 'stalker' && e.y < SHIP.y && SHIP.y - e.y < 320 && Math.abs(px - e.x) < 135) cost += 0.6;
+      const margin = e.kind === 'stalker' ? 95 : 24;
       if (reachGap(px, ex, ey, HUNTERS[e.kind].r) < margin) cost += 1.5 / (tau + 0.08);
     }
   }

@@ -2,7 +2,7 @@
 import { W, H } from './rules.js';
 import { newRun, stepRun, restartRun, secondsLeft, STEP } from './run.js';
 import { autopilot } from './autopilot.js';
-import { drawRunScene } from './draw-scene.js';
+import { drawRunScene, drawSpace } from './draw-scene.js';
 import { drawPanel } from './draw-panel.js';
 import { drawTitle, drawGameOver } from './draw-cabinet.js';
 import { prepareShot } from './shots.js';
@@ -87,7 +87,8 @@ function tick() {
 function render() {
   ctx.clearRect(0, 0, W, H);
   if (app.mode === 'title') {
-    drawRunScene(ctx, app.demo, { clock: app.clock, hideShip: true });
+    // The title stands on clean black starfield: its own rank of aliens shows the formation in one place.
+    drawSpace(ctx, app.clock);
     drawTitle(ctx, app.demo, app.clock);
   } else {
     drawRunScene(ctx, app.run, { clock: app.clock });

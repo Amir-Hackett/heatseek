@@ -156,7 +156,21 @@ export function drawShip(ctx, x, y, o = {}) {
   const alpha = o.alpha ?? 1;
   if (heat > 0) {
     const pulse = 0.75 + 0.25 * Math.sin(t * (6 + heat));
-    bloom(ctx, x, y, (60 + heat * 9) * s * pulse, heat >= 5 ? INK.Y : INK.M, (0.22 + heat * 0.06) * alpha);
+    const ink = heat >= 4 ? INK.Y : INK.M;
+    bloom(ctx, x, y, (64 + heat * 10) * s * pulse, ink, (0.26 + heat * 0.07) * alpha);
+    // The heat ring: square sparks circling the fighter, more and further out the hotter it runs, so the heat reads
+    // even at thumbnail size. Light, not hull: drawn just short of opaque and outside the hit cells.
+    const n = 6 + heat * 2;
+    const rad = (58 + heat * 4) * s * (0.94 + 0.06 * pulse);
+    const q = Math.max(2, Math.min(8, Math.round(6 * s)));
+    ctx.save();
+    ctx.fillStyle = ink;
+    for (let i = 0; i < n; i++) {
+      const a = t * 1.8 + (i / n) * Math.PI * 2;
+      ctx.globalAlpha = alpha * (i % 2 ? 0.55 : 0.9);
+      ctx.fillRect(Math.round(x + Math.cos(a) * rad - q / 2), Math.round(y + 4 * s + Math.sin(a) * rad * 0.8 - q / 2), q, q);
+    }
+    ctx.restore();
   }
   // Exhaust: two flickering flames under the engines. Light, not hull: drawn translucent, outside the hit cells.
   const c = ship.cell * s;

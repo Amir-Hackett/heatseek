@@ -51,7 +51,7 @@ export function drawPanel(ctx, run, clock) {
   // Bottom left: shields as small copies of the fighter. Bottom right: sector badges.
   drawText(ctx, 'SHIELDS', 28, H - 44, 2, INK.C, 'left', { glow: 0.3, alpha: 0.85 });
   for (let i = 0; i < HEARTS; i++) {
-    drawSprite(ctx, SPRITES.ship, 44 + i * 36, H - 20, { scale: 0.4, alpha: i < run.hearts ? 1 : 0.18, glow: i < run.hearts ? 0.5 : 0 });
+    drawSprite(ctx, SPRITES.ship, 44 + i * 36, H - 20, { scale: 2 / 7, alpha: i < run.hearts ? 1 : 0.18, glow: i < run.hearts ? 0.5 : 0 });
   }
   const ready = run.ship.ventCd <= 0;
   const bank = VENT.bankPerHeat * (heat * (heat + 1)) / 2 * ZONES[run.zone].scoreX;

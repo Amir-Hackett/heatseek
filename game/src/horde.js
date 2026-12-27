@@ -68,8 +68,8 @@ export function moveHorde(run, dt) {
 }
 
 /**
- * Divers bank into their swoop: the tilt follows the direction of travel in 15° steps (one pre-turned sprite frame
- * each, up to 45°), easing one step at a time. Aliens holding rank fly level.
+ * Divers bank into their swoop: the tilt follows the direction of travel in 12° steps (one pre-turned sprite frame
+ * each, up to 36°, past which the wings stop reading), easing one step at a time. Aliens holding rank fly level.
  */
 function tilt(e, dt) {
   const vx = (e.x - e.lx) / dt;
@@ -79,7 +79,7 @@ function tilt(e, dt) {
   let want = 0;
   if (e.state === 'dive' && Math.hypot(vx, vy) > 40) {
     const deg = (Math.atan2(vx, Math.abs(vy)) * 180) / Math.PI;
-    want = Math.max(-3, Math.min(3, Math.round(deg / 15)));
+    want = Math.max(-3, Math.min(3, Math.round(deg / 12)));
   }
   e.turnT -= dt;
   if (want !== e.turn && e.turnT <= 0) { e.turn += Math.sign(want - e.turn); e.turnT = 0.06; }
@@ -89,10 +89,10 @@ function diveStep(run, e, dt, pace, slot) {
   const ship = run.ship;
   if (e.kind === 'stalker') {
     // A weaving S-curve that bends toward where the fighter is, spitting plasma on the way down.
-    e.lane += Math.sign(ship.x - e.lane) * Math.min(Math.abs(ship.x - e.lane), 45 * dt);
+    e.lane += Math.sign(ship.x - e.lane) * Math.min(Math.abs(ship.x - e.lane), 30 * dt);
     e.y += 235 * pace * dt;
     const p = ease((e.y - e.ey) / (SHIP.y - e.ey));
-    e.x = e.ex + (e.lane - e.ex) * p + Math.sin(e.t * 3.4) * 40 * (1 - p * 0.5);
+    e.x = e.ex + (e.lane - e.ex) * p + Math.sin(e.t * 3.4) * 32 * (1 - p * 0.5);
     if (e.aim > 0 && e.y > e.ey + 50 + (2 - e.aim) * 90 && e.y < SHIP.y - 170) { e.aim--; fireSpark(run, e, true); }
     if (e.y > H + 50) returnToRank(e);
   } else if (e.kind === 'husk') {
@@ -194,7 +194,7 @@ export function peelOff(run, e) {
   e.ex = e.x;
   e.ey = e.y;
   e.lane = Math.max(60, Math.min(W - 60, run.ship.x));
-  e.aim = e.kind === 'stalker' ? 2 : e.kind === 'husk' ? 3 : 0;
+  e.aim = e.kind === 'stalker' ? (run.zone === 0 ? 1 : 2) : e.kind === 'husk' ? 3 : 0;
   e.lunged = false;
   run.events.push(e.kind === 'lancer' ? 'warn' : 'dive');
 }

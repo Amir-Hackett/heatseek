@@ -18,12 +18,6 @@ export function promptBar(ctx, text, cx, cy, w, clock) {
 
 /** Title: the logo huge and slanted, the fighter big, the three aliens in a rank, the hook, one prompt. */
 export function drawTitle(ctx, demo, clock) {
-  // The demo keeps playing behind, held back so the cabinet art leads.
-  ctx.globalAlpha = 0.84;
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(0, 0, W, H);
-  ctx.globalAlpha = 1;
-
   drawText(ctx, 'A 60-SECOND NEON SPACE SHOOTER', W / 2, 34, 2, INK.C, 'center', { glow: 0.4 });
   bloom(ctx, W / 2, 140, 380, INK.M, 0.16);
   drawText(ctx, 'HEATSEEK', W / 2 - 6, 134, 13, INK.W, 'center', { slant: 0.3, bold: true, rows: METAL, shadow: EXTRUDE, glow: 0.6 });
@@ -31,16 +25,16 @@ export function drawTitle(ctx, demo, clock) {
   drawText(ctx, `${a}.`, W / 2, 238, 3, INK.W, 'center', { glow: 0.35 });
   drawText(ctx, b, W / 2, 268, 3, INK.Y, 'center', { glow: 0.5 });
 
-  // The hero: the fighter, big and lit.
+  // The hero: the fighter, as big as the cabinet allows and lit (cells of 18 px, against 7 in play).
   const bob = Math.round(Math.sin(clock * 2) * 4);
-  drawShip(ctx, 200, 430 + bob, { scale: 2.4, t: clock, heat: 6 });
+  drawShip(ctx, 190, 394 + bob, { scale: 18 / 7, t: clock, heat: 6 });
 
   // The rank of aliens, each with its name and worth.
   const kinds = ['stalker', 'husk', 'lancer'];
   kinds.forEach((k, i) => {
-    const x = 480 + i * 165;
+    const x = 490 + i * 160;
     const sway = Math.round(Math.sin(clock * 1.6 + i) * 4);
-    drawSprite(ctx, SPRITES[k], x, 372 + sway, { scale: 1.45, glow: 0.6 });
+    drawSprite(ctx, SPRITES[k], x, 372 + sway, { scale: 9 / 7, glow: 0.6 });
     drawText(ctx, HUNTERS[k].name, x, 436, 2, INK.W, 'center', { glow: 0.3 });
     drawText(ctx, `${HUNTERS[k].points} PTS`, x, 456, 2, INK.Y, 'center', { glow: 0.3 });
   });
@@ -75,7 +69,7 @@ export function drawGameOver(ctx, run, clock) {
   const won = run.reason === 'survived';
   const rows = won ? METAL : ['#ffffff', '#ffffff', '#ffe0f0', '#ffa8c8', '#ff6a8a', '#ff3a50', '#ff2a3a'];
   drawText(ctx, won ? 'SECTOR CLEAR' : 'SIGNAL LOST', W / 2 + 50, 100, 8, INK.W, 'center', { slant: 0.3, bold: true, rows, shadow: won ? EXTRUDE : '#8a0a5a', glow: 0.6 });
-  drawShip(ctx, 92, 106, { scale: 1.1, t: clock, heat: won ? 4 : 0 });
+  drawShip(ctx, 92, 106, { t: clock, heat: won ? 4 : 0 });
   drawText(ctx, run.cause, W / 2 + 40, 160, 2, INK.W, 'center', { glow: 0.3 });
 
   drawText(ctx, 'FINAL SCORE', W / 2, 206, 2, INK.C, 'center', { glow: 0.3 });
