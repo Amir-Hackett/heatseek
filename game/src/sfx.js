@@ -3,7 +3,7 @@ let ac = null;
 let out = null;
 let noise = null;
 let muted = false;
-let lastSquirt = 0;
+let lastZap = 0;
 
 /** Start audio on the first key press (browsers allow sound only after one). */
 export function unlockSound() {
@@ -73,9 +73,10 @@ export function playSfx(name, glow = 0) {
   if (!ac || muted) return;
   switch (name) {
     case 'blast': {
-      if (ac.currentTime - lastSquirt < 0.12) return;
-      lastSquirt = ac.currentTime;
-      tone('sine', 900, 500, 0.05, 0.03);
+      // A soft laser zap, at most one every 0.12 s so the auto-blaster never drones.
+      if (ac.currentTime - lastZap < 0.12) return;
+      lastZap = ac.currentTime;
+      tone('square', 1400, 420, 0.06, 0.018);
       break;
     }
     case 'pop': tone('square', 620, 140, 0.14, 0.09); hiss(3000, 600, 0.12, 0.08, 2); break;
