@@ -1,4 +1,4 @@
-// Serve game/ on http://127.0.0.1:8080 (or --port N) to fly Bright Bait locally: `node serve.ts`.
+// Serve game/ on http://127.0.0.1:8080 (or --port N) to fly HEATSEEK locally: `node serve.ts`.
 // Loopback only; any path that escapes game/ gets a 404.
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -22,4 +22,4 @@ createServer((req, res) => {
   }
   res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
   createReadStream(file).pipe(res);
-}).listen(port, '127.0.0.1', () => console.log(`Bright Bait on http://127.0.0.1:${port}`));
+}).listen(port, '127.0.0.1', () => console.log(`HEATSEEK on http://127.0.0.1:${port}`));
