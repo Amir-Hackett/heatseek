@@ -49,17 +49,22 @@ export function drawPip(ctx, x, y, o = {}) {
   if (g > 0) glow(ctx, hx, hy, (34 + g * 9) * s, GOLD, 0.12 + g * 0.05);
   ctx.globalAlpha = alpha;
 
-  // Arms: six tapered, curling arms with suckers, inside the skirt circle the hit test uses. Outer arms first, darker.
+  // Webbing between the arms fills the skirt circle the hit test uses.
+  ctx.fillStyle = '#c4176f';
+  ctx.beginPath();
+  ctx.ellipse(x, y + (PIP.skirtDy - 4) * s, PIP.skirtR * 0.88 * s, PIP.skirtR * 0.8 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Arms: six tapered, curling arms with suckers, inside the skirt circle. Outer arms first, darker.
   for (const i of [0, 5, 1, 4, 2, 3]) {
     const side = i - 2.5;
-    const bx = x + side * 4.6 * s;
+    const bx = x + side * 3.4 * s;
     const by = y + 8 * s;
     const dir = side / 2.5;
     const pts = [];
     for (let k = 0; k <= 12; k++) {
       const u = k / 12;
-      const wave = Math.sin(t * 7 + i * 1.3 + u * 4) * 3.5 * s * u;
-      pts.push([bx + dir * u * 12 * s + wave + dir * u * u * u * 5 * s, by + u * 27 * s - u * u * u * 7 * s, (8.6 - 6.8 * u) * s]);
+      const wave = Math.sin(t * 7 + i * 1.3 + u * 4) * 2 * s * u;
+      pts.push([bx + dir * u * 7 * s + wave + dir * u * u * u * 2 * s, by + u * 27 * s - u * u * u * 7 * s, (8.6 - 6.8 * u) * s]);
     }
     const left = [];
     const right = [];
@@ -290,8 +295,8 @@ export function drawJelly(ctx, x, y, o = {}) {
   for (let i = 0; i < 5; i++) {
     const bx = x - r * 0.6 + i * r * 0.3;
     ctx.beginPath();
-    ctx.moveTo(bx, y + r * 0.35);
-    for (let k = 1; k <= 6; k++) ctx.lineTo(bx + Math.sin(t * 5 + i + k) * 5, y + r * 0.35 + k * r * 0.22);
+    ctx.moveTo(bx, y + r * 0.62);
+    for (let k = 1; k <= 6; k++) ctx.lineTo(bx + Math.sin(t * 5 + i + k) * 5, y + r * 0.62 + k * r * 0.2);
     ctx.stroke();
   }
   const cracked = o.hp === 1;
@@ -301,11 +306,11 @@ export function drawJelly(ctx, x, y, o = {}) {
   grad.addColorStop(1, '#0d7a6a');
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.moveTo(x - r * 1.05 * pulse, y + r * 0.35);
-  ctx.bezierCurveTo(x - r * 1.1 * pulse, y - r * 1.15, x + r * 1.1 * pulse, y - r * 1.15, x + r * 1.05 * pulse, y + r * 0.35);
+  ctx.moveTo(x - r * 1.05 * pulse, y + r * 0.62);
+  ctx.bezierCurveTo(x - r * 1.15 * pulse, y - r * 1.38, x + r * 1.15 * pulse, y - r * 1.38, x + r * 1.05 * pulse, y + r * 0.62);
   for (let i = 4; i >= 0; i--) {
     const sx = x - r * 1.05 * pulse + (i / 4) * r * 2.1 * pulse;
-    ctx.quadraticCurveTo(sx + r * 0.26, y + r * 0.6, sx, y + r * 0.35);
+    ctx.quadraticCurveTo(sx + r * 0.26, y + r * 0.95, sx, y + r * 0.62);
   }
   ctx.fill();
   // Eyes: half-lidded and cross.
@@ -400,17 +405,16 @@ export function drawSpark(ctx, h) {
   ctx.fill();
 }
 
-/** A jelly's stinging drip: a lime teardrop, its round part the hit radius. */
+/** A jelly's stinging drip: a wobbling lime blob drawn exactly to its hit radius. */
 export function drawDrip(ctx, h) {
   glow(ctx, h.x, h.y, h.r * 3, '#3dffb0', 0.7);
   ctx.fillStyle = '#9dff5a';
   ctx.beginPath();
-  ctx.arc(h.x, h.y, h.r, 0, Math.PI);
-  ctx.lineTo(h.x, h.y - h.r * 2.1);
-  ctx.closePath();
-  ctx.fill();
-  ctx.beginPath();
   ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#efffc8';
+  ctx.beginPath();
+  ctx.arc(h.x - h.r * 0.3, h.y - h.r * 0.3, h.r * 0.35, 0, Math.PI * 2);
   ctx.fill();
 }
 

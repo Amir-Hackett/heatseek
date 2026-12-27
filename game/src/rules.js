@@ -25,7 +25,7 @@ export const W = 960;
 export const H = 600;
 
 // Pip the octopus: its hit test is two circles, the head and the curled skirt of arms, drawn to the same radii.
-export const PIP = { y: 516, speed: 440, accel: 3800, headR: 27, headDy: -8, skirtR: 18, skirtDy: 24, fireEvery: 0.15, invuln: 1.6 };
+export const PIP = { y: 516, speed: 440, accel: 3800, headR: 27, headDy: -8, skirtR: 21, skirtDy: 22, fireEvery: 0.15, invuln: 1.6 };
 export const INK = { cloudR: 96, cloudFor: 1.1, cooldown: 2.4, bankPerGlow: 150 };
 export const SHOT = { r: 6, speed: 780 };
 export const SPARK_R = 7;
