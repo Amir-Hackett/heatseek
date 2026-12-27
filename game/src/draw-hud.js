@@ -1,11 +1,11 @@
-// The HUD: score, hearts, the 60-second countdown ring, the depth zone by name, Pip's glow multiplier and ink.
-import { W, H, ZONES, MAX_GLOW, INK, glowMultiplier } from './rules.js';
+// The HUD: score, hearts, the 60-second countdown ring, the sector by name, Pip's shine multiplier and cloak.
+import { W, H, ZONES, MAX_GLOW, CLOAK, glowMultiplier } from './rules.js';
 import { secondsLeft } from './run.js';
 import { PINK, GOLD } from './draw-cast.js';
 
 export const FONT = '"Arial Rounded MT Bold", "Arial Black", system-ui, sans-serif';
 const ZONE_COLOUR = ['#7ff4ff', '#a98bff', '#ff7ad9', '#ff4a6a'];
-const ZONE_NEWS = ['anglerfish spit sparks', 'lantern jellies drift in', 'eels lunge down red lanes', 'every point counts double'];
+const ZONE_NEWS = ['gobblers spit plasma', 'nebula jellies drift in', 'comets lunge down red lanes', 'every point counts double'];
 
 /** Text with a dark outline so it reads over any water. */
 export function label(ctx, text, x, y, size, color, align = 'left', weight = 900) {
@@ -83,7 +83,7 @@ export function drawHud(ctx, run, clock) {
   // Zone by name, and how deep.
   const z = run.zone;
   label(ctx, ZONES[z].name, W - 24, 24, 28, ZONE_COLOUR[z], 'right');
-  label(ctx, z === 3 ? 'POINTS x2' : 'DEPTH', W - 24 - 4 * 30 - 8, 56, 22, '#ffffff', 'right');
+  label(ctx, z === 3 ? 'POINTS x2' : 'SECTOR', W - 24 - 4 * 30 - 8, 56, 22, '#ffffff', 'right');
   for (let i = 0; i < 4; i++) {
     ctx.fillStyle = i <= z ? ZONE_COLOUR[z] : 'rgba(255,255,255,0.18)';
     ctx.beginPath();
@@ -91,21 +91,20 @@ export function drawHud(ctx, run, clock) {
     ctx.fill();
   }
 
-  // Glow multiplier, bottom left: the risk you are carrying.
+  // Shine multiplier, beside the score: the risk you are carrying.
   const g = run.pip.glow;
-  label(ctx, `GLOW x${glowMultiplier(g)}`, 20, H - 26, 28, g ? '#ff8fd0' : '#c9b8ff', 'left');
+  label(ctx, `SHINE x${glowMultiplier(g)}`, 160, 92, 30, g >= 5 ? GOLD : g ? '#ff8fd0' : '#c9b8ff', 'center');
   for (let i = 0; i < MAX_GLOW; i++) {
     ctx.fillStyle = i < g ? (i >= 5 ? GOLD : PINK) : 'rgba(255,255,255,0.15)';
     ctx.beginPath();
-    ctx.roundRect(190 + i * 19, H - 38, 14, 24, 4);
+    ctx.roundRect(26 + i * 34, 112, 28, 10, 4);
     ctx.fill();
   }
-  if (g >= 5) label(ctx, 'THEY SEE YOU!', 350, H - 26, 22, GOLD, 'left');
 
-  // Ink, bottom right.
-  const ready = run.pip.inkCd <= 0;
+  // Cloak, bottom right.
+  const ready = run.pip.cloakCd <= 0;
   keycap(ctx, W - 194, H - 27, 34, 'down', ready && g > 0);
-  label(ctx, ready ? (g ? `BANK +${INK.bankPerGlow * g * (g + 1) / 2 * ZONES[z].scoreX}` : 'INK READY') : 'INKING…', W - 170, H - 26, 22, ready ? '#7ff4ff' : '#9a8cc8', 'left');
+  label(ctx, ready ? (g ? `BANK +${CLOAK.bankPerGlow * g * (g + 1) / 2 * ZONES[z].scoreX}` : 'CLOAK READY') : 'CLOAKED…', W - 170, H - 26, 22, ready ? '#7ff4ff' : '#9a8cc8', 'left');
 
   // A new zone announces itself and what it brings.
   if (run.zoneT < 2.2 && !run.over) {

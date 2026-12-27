@@ -1,6 +1,6 @@
-// The cast, drawn in code: Pip the octopus, the gulper anglerfish, the lantern jelly and the lunge eel.
+// The cast, drawn in code: Pip in its dome pod, the gobbler, the nebula jelly and the lunge comet.
 // Colour code everywhere: pink and gold are Pip and the good things; acid lime is everything that hurts.
-import { PIP, HUNTERS, SHOT, DROP, INK } from './rules.js';
+import { PIP, HUNTERS, SHOT, DROP, CLOAK } from './rules.js';
 
 export const PINK = '#ff3fa4';
 export const GOLD = '#ffd23f';
@@ -33,83 +33,117 @@ export function glow(ctx, x, y, radius, color, alpha = 1) {
   ctx.globalCompositeOperation = prev;
 }
 
-/** Pip: a pink octopus with big eyes that follow danger, a halo that grows with its glow, and arms that never stop. */
+/** Pip: a pink alien pilot in a glass-dome pod. Eyes follow danger, the halo grows with its shine, the thruster never stops. */
 export function drawPip(ctx, x, y, o = {}) {
-  const s = o.scale ?? 1;
+  const k = o.scale ?? 1;
+  const s = k * PIP.size;
   const t = o.t ?? 0;
   const g = o.glow ?? 0;
   const mood = o.mood ?? 'focus';
   if (o.blink && Math.floor(t * 14) % 2 === 0) ctx.globalAlpha = 0.35;
   const alpha = ctx.globalAlpha;
   const hx = x;
-  const hy = y + PIP.headDy * s;
-  const R = PIP.headR * s;
+  let hy = y + PIP.headDy * k;
+  let R = PIP.headR * k;
 
-  glow(ctx, hx, hy + 6 * s, (58 + g * 15) * s, PINK, 0.45 + g * 0.06);
-  if (g > 0) glow(ctx, hx, hy, (34 + g * 9) * s, GOLD, 0.12 + g * 0.05);
+  glow(ctx, hx, hy + 14 * s, (70 + g * 16) * s, PINK, 0.45 + g * 0.06);
+  if (g > 0) glow(ctx, hx, hy, (40 + g * 10) * s, GOLD, 0.12 + g * 0.05);
   ctx.globalAlpha = alpha;
 
-  // Webbing between the arms fills the skirt circle the hit test uses.
-  ctx.fillStyle = '#c4176f';
+  // Engine housing and thruster flame, inside the hull's hit circle.
+  const fy = y + 31 * s;
+  const fl = 1 + Math.sin(t * 40) * 0.1;
+  glow(ctx, x, fy + 14 * s, 34 * s, GOLD, 0.85);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = '#ffb02e';
   ctx.beginPath();
-  ctx.ellipse(x, y + (PIP.skirtDy - 4) * s, PIP.skirtR * 0.88 * s, PIP.skirtR * 0.8 * s, 0, 0, Math.PI * 2);
+  ctx.moveTo(x - 12 * s, fy);
+  ctx.quadraticCurveTo(x, fy + 18 * s * fl, x + 12 * s, fy);
   ctx.fill();
-  // Arms: six tapered, curling arms with suckers, inside the skirt circle. Outer arms first, darker.
-  for (const i of [0, 5, 1, 4, 2, 3]) {
-    const side = i - 2.5;
-    const bx = x + side * 3.4 * s;
-    const by = y + 8 * s;
-    const dir = side / 2.5;
-    const pts = [];
-    for (let k = 0; k <= 12; k++) {
-      const u = k / 12;
-      const wave = Math.sin(t * 7 + i * 1.3 + u * 4) * 2 * s * u;
-      pts.push([bx + dir * u * 7 * s + wave + dir * u * u * u * 2 * s, by + u * 27 * s - u * u * u * 7 * s, (8.6 - 6.8 * u) * s]);
-    }
-    const left = [];
-    const right = [];
-    for (let k = 0; k < pts.length; k++) {
-      const a = pts[Math.max(0, k - 1)];
-      const b = pts[Math.min(pts.length - 1, k + 1)];
-      const dx = b[0] - a[0], dy = b[1] - a[1];
-      const n = Math.hypot(dx, dy) || 1;
-      const w = pts[k][2] / 2;
-      left.push([pts[k][0] - (dy / n) * w, pts[k][1] + (dx / n) * w]);
-      right.push([pts[k][0] + (dy / n) * w, pts[k][1] - (dx / n) * w]);
-    }
-    ctx.fillStyle = Math.abs(side) > 2 ? '#b8126a' : Math.abs(side) > 1 ? '#d61b7e' : '#ee2f92';
+  ctx.fillStyle = '#fff4c8';
+  ctx.beginPath();
+  ctx.moveTo(x - 7 * s, fy);
+  ctx.quadraticCurveTo(x, fy + 12 * s * fl, x + 7 * s, fy);
+  ctx.fill();
+  ctx.fillStyle = '#5a0a3a';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 26 * s, 19 * s, 9 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#ffd23f';
+  ctx.lineWidth = 2 * s;
+  ctx.stroke();
+
+  // Hull: a pink saucer ring with running lights and a wing gun at each side.
+  ctx.fillStyle = '#7e0b4a';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 18 * s, 26 * s, 9 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const hull = ctx.createLinearGradient(0, y + 2 * s, 0, y + 26 * s);
+  hull.addColorStop(0, '#ffd6ee');
+  hull.addColorStop(0.45, '#ff3fa4');
+  hull.addColorStop(1, '#a3105c');
+  ctx.fillStyle = hull;
+  ctx.beginPath();
+  ctx.ellipse(x, y + 13 * s, 30 * s, 12 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffe9f6';
+  for (const side of [-1, 1]) {
     ctx.beginPath();
-    ctx.moveTo(left[0][0], left[0][1]);
-    for (const p of left) ctx.lineTo(p[0], p[1]);
-    const tip = pts[pts.length - 1];
-    ctx.arc(tip[0], tip[1], tip[2] / 2, 0, Math.PI * 2);
-    for (let k = right.length - 1; k >= 0; k--) ctx.lineTo(right[k][0], right[k][1]);
-    ctx.closePath();
+    ctx.roundRect(x + side * 22 * s - 3.5 * s, y - 2 * s, 7 * s, 12 * s, 3 * s);
     ctx.fill();
-    ctx.fillStyle = '#ffc0e2';
-    for (const k of [4, 7, 10]) {
-      ctx.beginPath();
-      ctx.arc(pts[k][0], pts[k][1] + pts[k][2] * 0.18, pts[k][2] * 0.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
+  }
+  for (let i = 0; i < 5; i++) {
+    const on = Math.floor(t * 6 + i) % 2 === 0;
+    ctx.fillStyle = on ? '#fff27a' : '#ffb3dc';
+    ctx.beginPath();
+    ctx.arc(x + (i - 2) * 10 * s, y + 16 * s, 2.6 * s, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  // Head: one round bulb, drawn to PIP.headR.
-  const grad = ctx.createRadialGradient(hx - R * 0.35, hy - R * 0.45, R * 0.1, hx, hy, R * 1.05);
-  grad.addColorStop(0, '#ffc2e4');
-  grad.addColorStop(0.45, '#ff4fae');
-  grad.addColorStop(1, '#c0136f');
-  ctx.fillStyle = grad;
+  // Dome: deep blue glass drawn to PIP.headR, with the pilot inside.
+  const glass = ctx.createRadialGradient(hx - R * 0.4, hy - R * 0.5, R * 0.1, hx, hy, R);
+  glass.addColorStop(0, '#9ff3ff');
+  glass.addColorStop(0.5, '#3f63e0');
+  glass.addColorStop(1, '#1c1f78');
+  ctx.fillStyle = glass;
   ctx.beginPath();
-  ctx.ellipse(hx, hy, R, R * 1.04, 0, 0, Math.PI * 2);
+  ctx.arc(hx, hy, R, 0, Math.PI * 2);
   ctx.fill();
+  const F = R * 0.68;
+  const faceY = hy + R * 0.16;
+  ctx.strokeStyle = '#ff7cc4';
   ctx.lineWidth = 2.5 * s;
-  ctx.strokeStyle = '#ffe0f1';
-  ctx.globalAlpha = alpha * 0.7;
   ctx.beginPath();
-  ctx.ellipse(hx, hy, R - 1.5 * s, R * 1.04 - 1.5 * s, 0, Math.PI * 1.05, Math.PI * 1.6);
+  ctx.moveTo(hx + F * 0.2, faceY - F * 0.9);
+  ctx.quadraticCurveTo(hx + F * 0.5, faceY - F * 1.25, hx + F * 0.38, faceY - F * 1.35);
+  ctx.stroke();
+  ctx.fillStyle = '#fff27a';
+  ctx.beginPath();
+  ctx.arc(hx + F * 0.38, faceY - F * 1.35, 3.2 * s, 0, Math.PI * 2);
+  ctx.fill();
+  const face = ctx.createRadialGradient(hx - F * 0.35, faceY - F * 0.45, F * 0.1, hx, faceY, F * 1.05);
+  face.addColorStop(0, '#ffc2e4');
+  face.addColorStop(0.45, '#ff4fae');
+  face.addColorStop(1, '#c0136f');
+  ctx.fillStyle = face;
+  ctx.beginPath();
+  ctx.arc(hx, faceY, F, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 3 * s;
+  ctx.strokeStyle = '#e8fcff';
+  ctx.globalAlpha = alpha * 0.8;
+  ctx.beginPath();
+  ctx.arc(hx, hy, R - 4 * s, Math.PI * 1.08, Math.PI * 1.45);
   ctx.stroke();
   ctx.globalAlpha = alpha;
+  ctx.strokeStyle = '#bff6ff';
+  ctx.lineWidth = 2 * s;
+  ctx.beginPath();
+  ctx.arc(hx, hy, R - 1 * s, 0, Math.PI * 2);
+  ctx.stroke();
+  // The face features below are drawn on the pilot.
+  R = F;
+  hy = faceY;
 
   // Cheeks.
   ctx.fillStyle = 'rgba(255,120,190,0.75)';
@@ -170,30 +204,34 @@ export function drawPip(ctx, x, y, o = {}) {
   ctx.globalAlpha = 1;
 }
 
-/** The ink cloud: a dark swirl with a pink rim that swallows sparks. */
-export function drawInkCloud(ctx, x, y, k, t) {
-  const R = INK.cloudR * (0.7 + 0.3 * Math.min(1, (1 - k) * 4 + 0.2));
-  ctx.globalAlpha = Math.min(1, k * 1.6) * 0.85;
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + t * 1.5;
-    const px = x + Math.cos(a) * R * 0.55;
-    const py = y + Math.sin(a) * R * 0.45;
-    ctx.fillStyle = i % 2 ? '#2a0f55' : '#3a1470';
-    ctx.beginPath();
-    ctx.arc(px, py, R * 0.48, 0, Math.PI * 2);
-    ctx.fill();
-  }
+/** The cloak: a dark violet field with a shimmering pink rim that swallows plasma. */
+export function drawCloak(ctx, x, y, k, t) {
+  const R = CLOAK.cloudR * (0.75 + 0.25 * Math.min(1, (1 - k) * 4 + 0.2));
+  ctx.globalAlpha = Math.min(1, k * 1.6) * 0.6;
+  ctx.fillStyle = '#1a0840';
+  ctx.beginPath();
+  ctx.arc(x, y, R, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = Math.min(1, k * 1.6);
+  ctx.strokeStyle = '#ff7cc4';
+  ctx.lineWidth = 4;
+  ctx.setLineDash([18, 12]);
+  ctx.lineDashOffset = -t * 120;
+  ctx.beginPath();
+  ctx.arc(x, y, R, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
   ctx.globalAlpha = 1;
-  glow(ctx, x, y, R * 1.25, '#b44cff', 0.3 * k);
+  glow(ctx, x, y, R * 1.3, '#b44cff', 0.35 * k);
 }
 
-/** Gulper anglerfish, head on: a round dark body, glaring yellow eyes, a grin of needle teeth, a lime lure on a stalk. */
-export function drawGulper(ctx, x, y, o = {}) {
-  const r = (o.scale ?? 1) * HUNTERS.gulper.r;
+/** Gobbler, head on: a round alien all mouth, glaring yellow eyes, needle teeth, horns and a lime antenna light. */
+export function drawGobbler(ctx, x, y, o = {}) {
+  const r = (o.scale ?? 1) * HUNTERS.gobbler.r;
   const t = o.t ?? 0;
   const dim = o.dim ?? 1;
   const bob = Math.sin(t * 3 + (o.seed ?? 0) * 9);
-  // Lure: stalk from the crown arcing forward to a glowing bulb.
+  // Antenna: a stalk from the crown arcing forward to a glowing bulb.
   const lx = x + r * 0.55 + bob * 3;
   const ly = y - r * 1.55;
   ctx.strokeStyle = '#1f7b83';
@@ -210,20 +248,20 @@ export function drawGulper(ctx, x, y, o = {}) {
   ctx.fill();
 
   ctx.globalAlpha = dim;
-  // Fins.
-  ctx.fillStyle = '#167080';
+  // Horns.
+  ctx.fillStyle = '#0f5a48';
   for (const side of [-1, 1]) {
     ctx.beginPath();
-    ctx.moveTo(x + side * r * 0.9, y - r * 0.2);
-    ctx.lineTo(x + side * r * (1.55 + bob * 0.08), y - r * 0.55);
-    ctx.lineTo(x + side * r * (1.45 - bob * 0.08), y + r * 0.35);
+    ctx.moveTo(x + side * r * 0.45, y - r * 0.8);
+    ctx.quadraticCurveTo(x + side * r * (1.25 + bob * 0.05), y - r * 1.05, x + side * r * 1.3, y - r * 1.5);
+    ctx.quadraticCurveTo(x + side * r * 1.0, y - r * 0.95, x + side * r * 0.85, y - r * 0.45);
     ctx.closePath();
     ctx.fill();
   }
   // Body.
   const grad = ctx.createRadialGradient(x - r * 0.3, y - r * 0.4, r * 0.1, x, y, r * 1.1);
-  grad.addColorStop(0, '#2fa3a0');
-  grad.addColorStop(0.6, '#13606c');
+  grad.addColorStop(0, '#5fe08a');
+  grad.addColorStop(0.6, '#178a5e');
   grad.addColorStop(1, '#0a3343');
   ctx.fillStyle = grad;
   ctx.beginPath();
@@ -338,38 +376,44 @@ export function drawJelly(ctx, x, y, o = {}) {
   if (o.flash) flashOver(ctx, x, y - r * 0.2, r);
 }
 
-/** Lunge eel: a long striped body trailing up behind a toothy head that points down at Pip. */
-export function drawEel(ctx, x, y, o = {}) {
-  const r = (o.scale ?? 1) * HUNTERS.eel.r;
+/** Lunge comet: a craggy rock face with a fang grin, trailing a lime fire tail, that dives head first at Pip. */
+export function drawComet(ctx, x, y, o = {}) {
+  const r = (o.scale ?? 1) * HUNTERS.comet.r;
   const t = o.t ?? 0;
-  const stretch = o.lunging ? 2.2 : 1;
-  for (let k = 7; k >= 1; k--) {
-    const u = k / 7;
-    const px = x + Math.sin(t * 8 - k * 0.9) * r * 0.35 * u;
-    const py = y - k * r * 0.42 * stretch;
-    ctx.fillStyle = k % 2 ? '#0f5a52' : LIME;
-    ctx.beginPath();
-    ctx.arc(px, py, r * (0.72 - 0.4 * u), 0, Math.PI * 2);
-    ctx.fill();
+  const len = o.lunging ? 4.2 : 2.4;
+  // Fire tail streaming upward: soft, so the rock is the only solid part.
+  for (let k = 6; k >= 1; k--) {
+    const u = k / 6;
+    const px = x + Math.sin(t * 10 - k) * r * 0.18 * u;
+    glow(ctx, px, y - u * r * len, r * (1.25 - 0.75 * u), k % 2 ? LIME : '#3dffd0', 0.75 - 0.4 * u);
   }
-  glow(ctx, x, y, r * 1.6, LIME, 0.4);
-  ctx.fillStyle = '#137267';
+  glow(ctx, x, y, r * 1.8, LIME, 0.5);
+  const rock = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r * 1.05);
+  rock.addColorStop(0, '#d9a066');
+  rock.addColorStop(0.55, '#8a4a2a');
+  rock.addColorStop(1, '#3d1a14');
+  ctx.fillStyle = rock;
   ctx.beginPath();
-  ctx.ellipse(x, y, r * 0.8, r, 0, 0, Math.PI * 2);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const rr = r * (i % 2 ? 0.95 : 1.0);
+    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = LIME;
-  ctx.lineWidth = 2.2;
+  ctx.lineWidth = 2.4;
   ctx.stroke();
   ctx.fillStyle = '#26000f';
   ctx.beginPath();
-  ctx.ellipse(x, y + r * 0.45, r * 0.42, r * 0.42, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, y + r * 0.42, r * 0.5, r * 0.3, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#ffffff';
   for (const side of [-1, 1]) {
     ctx.beginPath();
-    ctx.moveTo(x + side * r * 0.3, y + r * 0.15);
-    ctx.lineTo(x + side * r * 0.12, y + r * 0.2);
-    ctx.lineTo(x + side * r * 0.2, y + r * 0.55);
+    ctx.moveTo(x + side * r * 0.34, y + r * 0.2);
+    ctx.lineTo(x + side * r * 0.14, y + r * 0.22);
+    ctx.lineTo(x + side * r * 0.24, y + r * 0.6);
     ctx.fill();
   }
   for (const side of [-1, 1]) {
@@ -418,27 +462,27 @@ export function drawDrip(ctx, h) {
   ctx.fill();
 }
 
-/** A glow drop from a popped hunter: catch it to shine brighter. */
+/** A star shard from a popped hunter: catch it to shine brighter. */
 export function drawDrop(ctx, d) {
-  const tw = 1 + Math.sin(d.t * 9) * 0.2;
-  glow(ctx, d.x, d.y, 30 * tw, GOLD, 0.8);
+  const tw = 1 + Math.sin(d.t * 9) * 0.15;
+  glow(ctx, d.x, d.y, 36 * tw, GOLD, 0.85);
+  const R = DROP.r * 1.3 * tw;
   ctx.fillStyle = '#fff3c4';
   ctx.beginPath();
-  ctx.arc(d.x, d.y, DROP.r * 0.75, 0, Math.PI * 2);
+  for (let i = 0; i < 8; i++) {
+    const a = d.t * 2 + (i * Math.PI) / 4;
+    const rr = i % 2 ? R * 0.38 : R;
+    ctx.lineTo(d.x + Math.cos(a) * rr, d.y + Math.sin(a) * rr);
+  }
+  ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = '#ffe680';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(d.x - 15 * tw, d.y); ctx.lineTo(d.x + 15 * tw, d.y);
-  ctx.moveTo(d.x, d.y - 15 * tw); ctx.lineTo(d.x, d.y + 15 * tw);
-  ctx.stroke();
 }
 
-/** Pip's ink shot. */
+/** Pip's blaster bolt. */
 export function drawShot(ctx, s) {
-  glow(ctx, s.x, s.y, 16, PINK, 0.7);
+  glow(ctx, s.x, s.y, 20, PINK, 0.8);
   ctx.fillStyle = '#ffe3f3';
   ctx.beginPath();
-  ctx.ellipse(s.x, s.y + 4, SHOT.r * 0.8, SHOT.r * 1.6, 0, 0, Math.PI * 2);
+  ctx.ellipse(s.x, s.y + 4, SHOT.r * 0.7, SHOT.r * 2, 0, 0, Math.PI * 2);
   ctx.fill();
 }

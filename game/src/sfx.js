@@ -72,7 +72,7 @@ function hiss(f0, f1, dur, vol, q = 1) {
 export function playSfx(name, glow = 0) {
   if (!ac || muted) return;
   switch (name) {
-    case 'squirt': {
+    case 'blast': {
       if (ac.currentTime - lastSquirt < 0.12) return;
       lastSquirt = ac.currentTime;
       tone('sine', 900, 500, 0.05, 0.03);
@@ -86,7 +86,7 @@ export function playSfx(name, glow = 0) {
       tone('sine', base * 1.5, base * 1.5, 0.12, 0.08, 0.05);
       break;
     }
-    case 'ink': hiss(1800, 160, 0.45, 0.25, 0.8); tone('sine', 220, 90, 0.35, 0.12); break;
+    case 'cloak': hiss(1800, 160, 0.45, 0.25, 0.8); tone('sine', 220, 90, 0.35, 0.12); break;
     case 'bank': [523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, f, 0.16, 0.12, i * 0.06)); break;
     case 'hit': tone('sawtooth', 180, 40, 0.45, 0.22); hiss(900, 80, 0.4, 0.2); break;
     case 'close': tone('sine', 1500, 2200, 0.08, 0.07); break;

@@ -1,20 +1,21 @@
-// A simple scripted swimmer: the title screen's demo, the screenshots and the tests all drive the real run with it.
+// A simple scripted pilot: the screenshots and the tests drive the real run with it.
 import { PIP, W, HUNTERS } from './rules.js';
 import { gapToPip } from './pip.js';
 
-/** Pick this step's input: dodge what is coming, drift under glow drops, bank glow at `inkAt`. */
-export function autopilot(run, inkAt = 5) {
+/** Pick this step's input: dodge what is coming, drift under star shards, bank shine at `cloakAt`. */
+export function autopilot(run, cloakAt = 5) {
   const pip = run.pip;
   let bestX = pip.x;
   let bestCost = Infinity;
   for (const dx of [-170, -110, -60, -25, 0, 25, 60, 110, 170]) {
     const x = Math.max(40, Math.min(W - 40, pip.x + dx));
-    const cost = danger(run, x) + pull(run, x) + Math.abs(dx) * 0.0006;
+    const edge = Math.max(0, 170 - Math.min(x, W - x)) * 0.01;
+    const cost = danger(run, x) + pull(run, x) + Math.abs(dx) * 0.0006 + edge + Math.abs(x - W / 2) * 0.0008;
     if (cost < bestCost) { bestCost = cost; bestX = x; }
   }
-  const input = { left: bestX < pip.x - 6, right: bestX > pip.x + 6, ink: false };
+  const input = { left: bestX < pip.x - 6, right: bestX > pip.x + 6, cloak: false };
   const threat = danger(run, pip.x);
-  if (pip.inkCd <= 0 && (pip.glow >= inkAt || (threat > 6 && pip.glow > 0))) input.ink = true;
+  if (pip.cloakCd <= 0 && (pip.glow >= cloakAt || (threat > 6 && pip.glow > 0))) input.cloak = true;
   return input;
 }
 
@@ -32,11 +33,12 @@ function danger(run, x) {
     }
     for (const e of run.enemies) {
       if (e.state !== 'dive') continue;
-      const vy = e.kind === 'eel' ? (e.lunged ? 900 : 0) : e.kind === 'jelly' ? 60 : 270;
-      const ex = e.kind === 'eel' ? e.lane : e.x;
+      const vy = e.kind === 'comet' ? (e.lunged ? 900 : 0) : e.kind === 'jelly' ? 60 : 270;
+      const ex = e.kind === 'comet' ? e.lane : e.x;
       const ey = e.y + vy * tau;
-      if (e.kind === 'eel' && !e.lunged && Math.abs(probe.x - e.lane) < 50) cost += 3;
-      const margin = e.kind === 'gulper' ? 60 : 16;
+      if (e.kind === 'comet' && !e.lunged && Math.abs(probe.x - e.lane) < 64) cost += 3;
+      if (e.kind === 'gobbler' && e.y < PIP.y && PIP.y - e.y < 300 && Math.abs(probe.x - e.x) < 110) cost += 0.6;
+      const margin = e.kind === 'gobbler' ? 75 : 20;
       if (gapToPip(probe, ex, ey, HUNTERS[e.kind].r) < margin) cost += 1.5 / (tau + 0.08);
     }
   }

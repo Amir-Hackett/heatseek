@@ -1,4 +1,5 @@
-// Bright Bait hands itself in (Node 22, standard library only): copy game/ and screenshots/ to /output and write
+// Bright Bait, the 60-second space formation shooter, hands itself in (Node 22, standard library only):
+// copy game/ and screenshots/ to /output and write
 // /output/dossier.json with the unchanged make.fun library. Locally, MAKEFUN_OUTPUT_DIR stands in for /output.
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -1,4 +1,5 @@
-// Serve game/ on http://127.0.0.1:8080 (or --port N) to play Bright Bait locally: `node serve.ts`.
+// Serve game/ on http://127.0.0.1:8080 (or --port N) to fly Bright Bait locally: `node serve.ts`.
+// Loopback only; any path that escapes game/ gets a 404.
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';

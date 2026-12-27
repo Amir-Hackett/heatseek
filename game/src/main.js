@@ -2,7 +2,7 @@
 import { W, H } from './rules.js';
 import { newRun, stepRun, restartRun, secondsLeft, STEP } from './run.js';
 import { autopilot } from './autopilot.js';
-import { drawRunScene } from './draw-sea.js';
+import { drawRunScene } from './draw-space.js';
 import { drawHud } from './draw-hud.js';
 import { drawTitle, drawGameOver } from './draw-screens.js';
 import { prepareShot } from './shots.js';
@@ -74,7 +74,7 @@ function tick() {
   }
   const run = app.run;
   const before = Math.ceil(secondsLeft(run));
-  stepRun(run, app.mode === 'play' ? { left: app.keys.left, right: app.keys.right, ink: app.keys.down } : {});
+  stepRun(run, app.mode === 'play' ? { left: app.keys.left, right: app.keys.right, cloak: app.keys.down } : {});
   for (const ev of run.events) playSfx(ev, run.pip.glow);
   if (app.mode === 'play') {
     const now = Math.ceil(secondsLeft(run));
