@@ -19,6 +19,13 @@ export function drawSpace(ctx, clock, dim = 1, zone = 0) {
   }
   ctx.globalAlpha = 1;
   if (dim < 1) {
+    // Dimmed (in play), the sky also loses most of its colour, so the ships own the colour.
+    const op = ctx.globalCompositeOperation;
+    ctx.globalCompositeOperation = 'saturation';
+    ctx.globalAlpha = 0.6;
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = op;
     ctx.globalAlpha = 1 - dim;
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, W, H);
@@ -54,7 +61,7 @@ export function drawRunScene(ctx, run, o = {}) {
   ctx.save();
   if (run.shake > 0) ctx.translate(Math.round(Math.sin(clock * 91) * run.shake * 0.6), Math.round(Math.cos(clock * 77) * run.shake * 0.6));
   // In play the sky is held darker than on the title, so the fire stands out from it.
-  drawSpace(ctx, clock, blackout ? 0.62 : 0.8, run.zone);
+  drawSpace(ctx, clock, blackout ? 0.5 : 0.62, run.zone);
   const ship = run.ship;
 
   // Lancer warning lanes: red chevrons marching down the lane where the lunge will land.
