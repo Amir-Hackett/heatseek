@@ -100,9 +100,10 @@ function render() {
   }
 }
 
-// Frame timing: the time to step and draw each frame, averaged. If a machine cannot draw a frame in 11 ms over
-// two seconds of play, the lighter setting (no soft shadows) switches on by itself.
-const perf = { avg: 0, frames: 0, low: QUALITY };
+// Frame timing: the script time to step and draw each frame (avg), and the time between frames as the player gets
+// them (gap). If frames come slower than 50 a second over two seconds of play, the lighter setting (no soft shadows)
+// switches on by itself.
+const perf = { avg: 0, gap: 16.7, frames: 0, low: QUALITY };
 window.__perf = perf;
 let warm = false;
 let acc = 0;
@@ -119,7 +120,8 @@ function frame(ts) {
   else if (app.mode === 'play') {
     perf.frames++;
     perf.avg += (took - perf.avg) * 0.02;
-    if (perf.frames > 120 && perf.avg > 11) QUALITY.low = true;
+    perf.gap += (dt * 1000 - perf.gap) * 0.02;
+    if (perf.frames > 120 && (perf.gap > 20 || perf.avg > 12)) QUALITY.low = true;
   }
   requestAnimationFrame(frame);
 }

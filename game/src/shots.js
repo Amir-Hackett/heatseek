@@ -9,7 +9,9 @@ export function prepareShot(app, params) {
   const at = Number(params.get('t') ?? 0);
   // &vent=N: the autopilot holds its heat until xN+1 before venting (5 by default), to show the heat at work.
   const ventAt = Number(params.get('vent') ?? 5) || 5;
-  const pilot = (run) => autopilot(run, ventAt);
+  // &quit=T: from T seconds on, the pilot lets go of the keys (to show how a run ends when the hunter is not fled).
+  const quitAt = Number(params.get('quit') ?? 99);
+  const pilot = (run) => (run.t >= quitAt ? {} : autopilot(run, ventAt));
   if (shot === 'title') {
     app.mode = 'title';
     app.demo = newRun(seed, 0, true);

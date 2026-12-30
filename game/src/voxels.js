@@ -198,8 +198,35 @@ export const FIGHTER = voxelModel([12, 14, 4], (x, y, z) => {
   return '';
 });
 
-/** The Wraith: an armoured arrowhead with two hooked scythe claws reaching forward and four slit eyes in a row. */
-export const WRAITH = voxelModel([22, 22, 6], (x, y, z) => {
+// The Wraith's eyes: long narrow slits, outer ends high, inner ends low (angled in at the fighter), thicker outside.
+function wraithEye(ax, z) {
+  if (ax < 2 || ax > 6) return false;
+  const zl = 1 + Math.floor((ax - 2) / 2);
+  return z === zl || (z === zl - 1 && ax >= 4);
+}
+
+/** The Wraith's head: a brow over two burning eyes, upper fangs, a glowing throat, and a lower jaw dropped open. */
+function wraithHead(x, y, z) {
+  const ax = A(x);
+  if (y >= -16 && y <= -8 && ax <= 7 && z >= -1 && z <= 4 - (ax > 5 ? 1 : 0)) {
+    if (y === -16 && wraithEye(ax, z)) return 'E';
+    if (y === -16 && z === 4) return 'v';
+    if (y === -16 && z >= -1 && z <= 0 && ax <= 5) return 'x';
+    return 'k';
+  }
+  if (y === -17 && z === 4 && ax <= 6) return 'k';
+  if (y === -17 && z === -1 && ax <= 5 && ax % 2 === 1) return 't';
+  if (y >= -15 && y <= -12 && z >= -3 && z <= -2 && ax <= 4) return y === -15 ? 'T' : 'x';
+  if (y >= -20 && y <= -11 && z === -4 && ax <= 5 - (y < -18 ? 1 : 0)) return 'k';
+  if (y === -20 && z === -3 && ax <= 4 && ax % 2 === 0) return 't';
+  if (y >= -19 && y <= -16 && z === -3 && ax === 5) return 't';
+  return '';
+}
+
+/** The Wraith: an armoured arrowhead with a fanged head and two hooked scythe claws reaching for the fighter. */
+export const WRAITH = voxelModel([24, 30, 7], (x, y, z) => {
+  const head = wraithHead(x, y, z);
+  if (head) return head;
   const ax = A(x);
   if (y >= -8 && y <= 10) {
     const half = 6 + (y + 8) * 0.72;
@@ -219,14 +246,9 @@ export const WRAITH = voxelModel([22, 22, 6], (x, y, z) => {
     const cx = 17 + (y - 8) * 0.55;
     if (A(ax - cx) <= 1.2 - (y - 8) * 0.09 && z >= 0 && z <= 1) return y >= 14 ? 'c' : 'k';
   }
-  if (y >= -13 && y < -8 && ax <= 8 - (-8 - y) * 0.5 && z >= -1 && z <= 2) {
-    if (y === -13 && z === 1 && ax >= 1 && ax <= 5 && ax !== 3) return 'E';
-    if (y === -12 && z === 2 && ax <= 5) return 'v';
-    return y === -13 ? 'x' : 'k';
-  }
-  if (y >= -22 && y <= -4) {
-    const t = (-4 - y) / 18;
-    const cx = 14 + Math.sin(t * Math.PI) * 4 - (t > 0.7 ? (t - 0.7) * 26 : 0);
+  if (y >= -30 && y <= -4) {
+    const t = (-4 - y) / 26;
+    const cx = 14 + Math.sin(t * Math.PI) * 4 - (t > 0.7 ? (t - 0.7) * 22 : 0);
     const thick = t > 0.85 ? 1 : t < 0.3 ? 2.2 : 1.5;
     if (A(ax - cx) <= thick && z >= 0 && z <= (t < 0.3 ? 2 : 1)) return t > 0.86 ? 'c' : t < 0.3 ? 'k' : 'w';
   }
@@ -273,8 +295,8 @@ export const LANCER = voxelModel([7, 8, 2], (x, y, z) => {
 
 export const MODELS = { fighter: FIGHTER, wraith: WRAITH, stalker: STALKER, husk: HUSK, lancer: LANCER };
 
-/** Pixels per cube in play, per model: the fighter and each alien about 80 px wide, the Wraith over twice that. */
-export const SCALE = { fighter: 3.6, wraith: 4.2, stalker: 3.6, husk: 4.8, lancer: 5 };
+/** Pixels per cube in play, per model: the fighter about 90 px wide, each alien about 80, the Wraith about 240. */
+export const SCALE = { fighter: 4, wraith: 5, stalker: 3.6, husk: 4.8, lancer: 5 };
 
 /** The hit grid, in px: hits are tested on the drawn silhouette at this resolution. */
 export const GRID = 2;
@@ -283,7 +305,7 @@ export const GRID = 2;
  *  Wraith, heavy, only leans. */
 export function poseFor(kind, step) {
   if (kind === 'fighter') return { roll: step * 0.22 };
-  if (kind === 'wraith') return { yaw: step * 0.1, roll: step * 0.12 };
+  if (kind === 'wraith') return { yaw: step * 0.1, roll: step * 0.12, pitch: -0.4 };
   return { yaw: step * 0.2, roll: step * 0.3 };
 }
 

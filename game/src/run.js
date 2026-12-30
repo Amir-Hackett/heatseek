@@ -79,7 +79,8 @@ function moveBolts(run, dt) {
     s.y += s.vy * dt;
     const w = run.wraith;
     if (w && w.y > 40 && w.state !== 'retreat' && maskGap(SPRITES.bolt, s.x, s.y, hitFrame('wraith', w.turn), w.x, w.y, 1) <= 0) {
-      w.hp--;
+      // While it warns its plates are shut and fire glances off; once it locks on, its jaw opens and hits land.
+      if (w.state !== 'warn') w.hp--;
       w.flash = 0.1;
       if (w.hp <= 0) popWraith(run, w);
       else run.events.push('clang');

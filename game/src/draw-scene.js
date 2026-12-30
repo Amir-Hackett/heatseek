@@ -79,7 +79,7 @@ export function drawRunScene(ctx, run, o = {}) {
     const near = glow * Math.max(0, 1 - Math.hypot(e.x - ship.x, e.y - SHIP.y) / 380);
     if (near > 0.02) bloom(ctx, e.x, e.y + 22, 56, '#ff7a20', near * 0.8);
   }
-  if (run.wraith) drawWraith(ctx, run.wraith);
+  if (run.wraith && !o.hideShip) drawWraith(ctx, run.wraith);
   if (!o.hideShip) drawLock(ctx, run, clock);
   for (const d of run.drops) drawHeatCell(ctx, d);
   if (!o.hideShip) for (const s of run.shots) drawBolt(ctx, s);

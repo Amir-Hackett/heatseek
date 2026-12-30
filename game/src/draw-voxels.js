@@ -71,6 +71,10 @@ export function renderModel(model, pal, pose, s) {
   for (const c of [g, gg]) c.setTransform(RES, 0, 0, RES, ox * RES, oy * RES);
   const field = glowField(model, pal);
   const big = s * RES >= 7;
+  // An opaque dark underlay: where two faces meet, the seam is dark hull, never a hairline hole to the sky.
+  g.fillStyle = g.strokeStyle = '#0c0a14';
+  g.lineWidth = 0.6;
+  for (const f of faces) { path(g, f.pts); g.fill(); g.stroke(); }
   for (const f of faces) {
     const mat = pal[f.m] ?? { c: [255, 0, 255] };
     const n = f.n;
@@ -216,8 +220,11 @@ export function wraithPalette(locked, warm = null) {
     w: { c: [86, 88, 112], s: 1 },
     c: { c: [255, 40, 70], e: 0.9 },
     n: { c: [190, 70, 255], e: 1 },
-    E: locked ? { c: [255, 250, 245], e: 1 } : { c: [255, 30, 40], e: 1 },
-    rim: [255, 60, 170],
+    E: locked ? { c: [255, 250, 245], e: 1 } : { c: [255, 40, 30], e: 1 },
+    t: { c: [230, 220, 200], s: 0.9 },
+    T: { c: [255, 120, 30], e: 1 },
+    // A cold cyan rim: a colour none of the skies use, so its outline holds against any sector.
+    rim: [60, 255, 230],
     warm,
   };
 }

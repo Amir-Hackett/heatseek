@@ -194,8 +194,10 @@ export function drawWraith(ctx, w, o = {}) {
   drawArt(ctx, art, w.x, w.y, { alpha: o.alpha ?? 1, glow: 1, shadow: 0.7 });
   if (w.flash > 0) flashArt(ctx, art, w.x, w.y);
   // The eyes burn brighter as the lock closes.
-  const [ex, ey] = pointOf('wraith', w.turn, [0, -13.5, 1]);
-  bloom(ctx, w.x + ex, w.y + ey, 30 + 40 * w.lock, w.lock >= 0.99 ? '#ffffff' : '#ff2a3a', 0.35 + 0.5 * w.lock);
+  for (const side of [-1, 1]) {
+    const [ex, ey] = pointOf('wraith', w.turn, [side * 4, -16.5, 2]);
+    bloom(ctx, w.x + ex, w.y + ey, 18 + 22 * w.lock, w.lock >= 0.99 ? '#ffffff' : '#ff3a2a', 0.45 + 0.5 * w.lock);
+  }
 }
 
 function flashArt(ctx, art, x, y) {
