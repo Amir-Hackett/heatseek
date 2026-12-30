@@ -95,7 +95,7 @@ function leave(run, cd) {
   run.wraithCd = cd;
 }
 
-const clampX = (x) => Math.max(140, Math.min(W - 140, x));
+const clampX = (x) => Math.max(180, Math.min(W - 180, x));
 
 /** The Wraith is shot down: it leaves for a long while. */
 export function wraithDowned(run) {

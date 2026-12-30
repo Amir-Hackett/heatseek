@@ -28,8 +28,9 @@ export function poseFor(kind, step) {
   return { yaw: step * 0.2, roll: step * 0.3 };
 }
 
-/** Pixels per cube in play, per model: the fighter about 80 px wide (its hit core about 36), each alien about 80, the Wraith about 290. */
-export const SCALE = { fighter: 3.5, wraith: 6, stalker: 3.6, husk: 4.8, lancer: 5 };
+/** Pixels per cube in play, per model: large, as on the title: the fighter about 120 px wide (its hit core about 54),
+ *  each alien about 120, the Wraith about 400. */
+export const SCALE = { fighter: 5.2, wraith: 8.4, stalker: 5.4, husk: 7, lancer: 7.4 };
 
 /** The hit grid, in px: hits are tested on the drawn silhouette at this resolution. */
 export const GRID = 2;
@@ -232,10 +233,11 @@ export const FIGHTER = voxelModel([12, 14, 4], (x, y, z) => {
   return '';
 });
 
-/** The fighter's hit core: its fuselage, engines and wing roots (the middle 11 of its 25 columns). The fighter alone
- *  is hit on this core, not on its whole drawing, so a graze of a wing is forgiven; the aliens and the Wraith are
- *  hit on everything they draw. The renderer marks the core with a bright light. */
-export const FIGHTER_CORE = modelOf(FIGHTER.cells.filter((c) => A(c[0]) <= 5));
+/** The fighter's hit core: its fuselage and engines (the middle 7 of its 25 columns, about 36 px at play size). The
+ *  fighter alone is hit on this core, not on its whole drawing, so a graze of a wing is forgiven; the aliens and the
+ *  Wraith are hit on everything they draw. The renderer marks the core with a bright light. */
+export const CORE_HALF = 3;
+export const FIGHTER_CORE = modelOf(FIGHTER.cells.filter((c) => A(c[0]) <= CORE_HALF));
 
 // The Wraith's eyes: long narrow slits, outer ends high, inner ends low (angled in at the fighter), thicker outside.
 function wraithEye(ax, z) {

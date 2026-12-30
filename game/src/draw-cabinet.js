@@ -59,9 +59,9 @@ export function drawTitle(ctx, demo, clock) {
   const at = (p) => project(turn(R, p), TITLE_S);
   const creep = Math.sin(clock * 1.3) * 5;
   const head = at([0, -17, 1]);
-  const ox = 660 - head[0], oy = 236 - head[1] + creep;
+  const ox = 722 - head[0], oy = 210 - head[1] + creep;
   const bob = Math.sin(clock * 2) * 4;
-  const fx = 600, fy = 418 + bob;
+  const fx = 640, fy = 418 + bob;
 
   // A cold violet glow behind its body, so its dark mass stands off the sky.
   bloom(ctx, ox + head[0], oy + head[1] - 40, 330, '#7a4cff', 0.4);
@@ -89,19 +89,17 @@ export function drawTitle(ctx, demo, clock) {
 
   // The name and the rule stacked at the top left, heavy letters in a dark outline; the Wraith has the right.
   drawText(ctx, 'HEATSEEK', 28, 58, 8, INK.W, 'left', { slant: 0.3, bold: true, rows: HOT_METAL, shadow: '#8a0a3a', outline: '#12020c', glow: 0.5 });
-  const [a, b] = HOOK.toUpperCase().split('. ');
-  const [b1, b2] = b.split(', ');
-  drawText(ctx, `${a}.`, 32, 132, 3.5, INK.W, 'left', { bold: true, glow: 0, outline: '#05010a' });
-  drawText(ctx, `${b1},`, 32, 170, 3.5, INK.Y, 'left', { bold: true, glow: 0, outline: '#05010a' });
-  drawText(ctx, b2, 32, 208, 3.5, INK.Y, 'left', { bold: true, glow: 0, outline: '#05010a' });
+  // The rule in two lines (HOOK, shortened), and one plain line on what heat and venting are.
+  drawText(ctx, HOOK.toUpperCase().split('. ')[0] + '.', 32, 130, 3, INK.W, 'left', { bold: true, glow: 0, outline: '#05010a' });
+  drawText(ctx, 'HEAT CALLS THE HUNTERS.', 32, 164, 3, INK.Y, 'left', { bold: true, glow: 0, outline: '#05010a' });
 
   promptBar(ctx, 'PRESS ← → TO START', 252, 520, clock, 3.5);
-  drawText(ctx, `${RUN_SECONDS} SECONDS · ↓ VENTS HEAT`, 32, H - 22, 2.5, INK.W, 'left', { bold: true, glow: 0, outline: '#05010a' });
+  drawText(ctx, `${RUN_SECONDS} SECONDS · ↓ VENT: COOL DOWN, CASH IN THE HEAT`, 32, H - 22, 2.5, INK.W, 'left', { bold: true, glow: 0, outline: '#05010a' });
 }
 
 // The title's pose for the Wraith: tilted toward the viewer so its face is seen, not its back.
 const TITLE_POSE = { pitch: -0.32, yaw: -0.16, roll: 0.06 };
-const TITLE_S = 17;
+const TITLE_S = 10.5; // pulled back so its whole head and both claws read as one shape
 const nearClaw = (c) => c[0] < -9 && c[1] < -4;
 
 /**

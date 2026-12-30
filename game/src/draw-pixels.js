@@ -235,8 +235,8 @@ export function drawHazard(ctx, h) {
 
 /** A heat cell, dropped by a downed alien: a gold ring with a white heart, pulsing; catch it to run hotter. */
 export function drawHeatCell(ctx, d) {
-  bloom(ctx, d.x, d.y, 34 + Math.sin(d.t * 6) * 6, INK.Y, 0.55);
-  drawSprite(ctx, SPRITES.cell, d.x, d.y, { glow: 0.9 });
+  bloom(ctx, d.x, d.y, 24 + Math.sin(d.t * 6) * 4, INK.Y, 0.35);
+  drawSprite(ctx, SPRITES.cell, d.x, d.y, { glow: 0.5 });
 }
 
 /** The vent field: a ring of cyan cells around the fighter that swallows alien fire while it lasts. */
