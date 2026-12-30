@@ -1,6 +1,6 @@
 // The pixel renderer: hard square cells, no smoothing, and a neon bloom behind them.
 // Each sprite and each string is drawn once to an offscreen canvas (crisp cells plus a blurred bloom copy) and reused.
-import { INK, SPRITES, textRows } from './pixels.js';
+import { INK, SPRITES, textRows, hazardSprite } from './pixels.js';
 import { drawArt, playArt, heatLook, pointOf } from './draw-voxels.js';
 
 const RES = 2;              // offscreen canvases hold two device pixels per logical pixel
@@ -160,8 +160,8 @@ const HEAT_INKS = ['#3a7aff', '#ff4a10', '#ff6a10', '#ff8a18', '#ffa020', '#ffc0
 export function drawShip(ctx, x, y, o = {}) {
   const t = o.t ?? 0;
   const heat = o.heat ?? 0;
-  if (o.blink && Math.floor(t * 14) % 2 === 0) return;
-  const alpha = o.alpha ?? 1;
+  // After a hit it blinks between full and half strength: never gone.
+  const alpha = (o.alpha ?? 1) * (o.blink && Math.floor(t * 12) % 2 === 0 ? 0.45 : 1);
   const trail = o.trail ?? [];
   const prevOp = ctx.globalCompositeOperation;
   ctx.globalCompositeOperation = 'lighter';
@@ -182,6 +182,8 @@ export function drawShip(ctx, x, y, o = {}) {
     bloom(ctx, x, y, (80 + heat * 18) * pulse, '#ff6a10', (0.12 + heat * 0.03) * alpha);
   }
   drawArt(ctx, playArt('fighter', o.bank ?? 0, heatLook(heat)), x, y, { alpha, glow: 0.55 });
+  // The core light: where the fighter can be hit (its fuselage and wing roots).
+  bloom(ctx, x, y + 4, 20, heat >= 5 ? '#fff2c0' : '#bff6ff', 0.55 * alpha);
 }
 
 /** An alien as a lit voxel model in its current tilt, eyes white when locked on; flashes white when hit. */
@@ -214,21 +216,27 @@ function flashArt(ctx, art, x, y) {
 
 /** The fighter's bolt: a thin white bar with a cyan bloom. */
 export function drawBolt(ctx, s) {
-  bloom(ctx, s.x, s.y, 14, INK.C, 0.5);
-  drawSprite(ctx, SPRITES.bolt, s.x, s.y, { glow: 0.8 });
+  // Cyan when cold, gold when hot; the heavy middle bolt of hot fire is twice as wide (and hit as drawn).
+  bloom(ctx, s.x, s.y, s.heavy ? 22 : 14, s.hot ? INK.O : INK.C, s.hot ? 0.6 : 0.5);
+  drawSprite(ctx, s.heavy ? SPRITES.heavy : SPRITES.bolt, s.x, s.y, { glow: 0.8, tint: s.hot && !s.heavy ? '#ffd27a' : '' });
 }
 
-/** Alien fire: red plasma from stalkers, green acid from husks. */
+/** Alien fire: a red spike (plasma) or a green drop (acid) with a short streak behind it, on a dark halo. */
 export function drawHazard(ctx, h) {
   const red = h.kind !== 'drip';
-  bloom(ctx, h.x, h.y, 20, red ? INK.R : INK.G, 0.55);
-  drawSprite(ctx, red ? SPRITES.plasma : SPRITES.acid, h.x, h.y, { glow: 0.7 });
+  const sp = Math.hypot(h.vx, h.vy) || 1;
+  ctx.globalAlpha = 0.4;
+  ctx.fillStyle = red ? INK.R : INK.G;
+  for (let i = 1; i <= 3; i++) ctx.fillRect(Math.round(h.x - (h.vx / sp) * (6 + i * 8) - 2), Math.round(h.y - (h.vy / sp) * (6 + i * 8) - 2), 4, 4);
+  ctx.globalAlpha = 1;
+  bloom(ctx, h.x, h.y, 24, '#000000', 0.45);
+  drawSprite(ctx, hazardSprite(h), h.x, h.y, { glow: 0.5 });
 }
 
-/** A heat cell, dropped by a downed alien: catch it to run hotter. */
+/** A heat cell, dropped by a downed alien: a gold ring with a white heart, pulsing; catch it to run hotter. */
 export function drawHeatCell(ctx, d) {
-  bloom(ctx, d.x, d.y, 22 + Math.sin(d.t * 8) * 4, INK.Y, 0.5);
-  drawSprite(ctx, SPRITES.cell, d.x, d.y, { glow: 0.8 });
+  bloom(ctx, d.x, d.y, 34 + Math.sin(d.t * 6) * 6, INK.Y, 0.55);
+  drawSprite(ctx, SPRITES.cell, d.x, d.y, { glow: 0.9 });
 }
 
 /** The vent field: a ring of cyan cells around the fighter that swallows alien fire while it lasts. */

@@ -1,12 +1,13 @@
 // Voxels: every ship is a model of small cubes. Pure (no DOM): the models, the camera, and the hit cells of exactly
 // what the renderer draws, so a gap in the drawn hull is a gap in the hit test.
 
-/** The hit frame of a model at a tilt step, in play scale: exactly the silhouette the renderer draws. */
+/** The hit frame of a model at a tilt step, in play scale: exactly the silhouette the renderer draws (for the
+ *  fighter, the silhouette of its drawn core). */
 export function hitFrame(kind, step = 0) {
   const k = `${kind}${step}`;
   let f = frames.get(k);
   if (!f) {
-    f = silhouette(visibleFaces(MODELS[kind], poseFor(kind, step), SCALE[kind]), GRID);
+    f = silhouette(visibleFaces(kind === 'fighter' ? FIGHTER_CORE : MODELS[kind], poseFor(kind, step), SCALE[kind]), GRID);
     f.kind = kind;
     f.step = step;
     frames.set(k, f);
@@ -27,8 +28,8 @@ export function poseFor(kind, step) {
   return { yaw: step * 0.2, roll: step * 0.3 };
 }
 
-/** Pixels per cube in play, per model: the fighter about 90 px wide, each alien about 80, the Wraith about 290. */
-export const SCALE = { fighter: 4, wraith: 6, stalker: 3.6, husk: 4.8, lancer: 5 };
+/** Pixels per cube in play, per model: the fighter about 80 px wide (its hit core about 36), each alien about 80, the Wraith about 290. */
+export const SCALE = { fighter: 3.5, wraith: 6, stalker: 3.6, husk: 4.8, lancer: 5 };
 
 /** The hit grid, in px: hits are tested on the drawn silhouette at this resolution. */
 export const GRID = 2;
@@ -230,6 +231,11 @@ export const FIGHTER = voxelModel([12, 14, 4], (x, y, z) => {
   if (ax >= 3 && ax <= 4 && y >= -12 && y <= -5 && z >= -1 && z <= 1) return y === -12 ? 'e' : 'm';
   return '';
 });
+
+/** The fighter's hit core: its fuselage, engines and wing roots (the middle 11 of its 25 columns). The fighter alone
+ *  is hit on this core, not on its whole drawing, so a graze of a wing is forgiven; the aliens and the Wraith are
+ *  hit on everything they draw. The renderer marks the core with a bright light. */
+export const FIGHTER_CORE = modelOf(FIGHTER.cells.filter((c) => A(c[0]) <= 5));
 
 // The Wraith's eyes: long narrow slits, outer ends high, inner ends low (angled in at the fighter), thicker outside.
 function wraithEye(ax, z) {

@@ -1,5 +1,5 @@
 // Scoring: every point says what earned it. Heat multiplies everything; venting cashes the heat in.
-import { HUNTERS, WRAITH, ZONES, SURVIVOR_BONUS, W, heatMultiplier } from './rules.js';
+import { HUNTERS, WRAITH, ZONES, SURVIVOR_BONUS, VENT, HEARTS, W, heatMultiplier } from './rules.js';
 
 /** Points for downing an alien: its worth times the heat multiplier (times two in Blackout), double for divers. */
 export function scoreHunter(run, e) {
@@ -9,7 +9,7 @@ export function scoreHunter(run, e) {
   run.score += pts;
   run.stats.kills++;
   const tag = diving > 1 ? 'DIVER' : HUNTERS[e.kind].name;
-  popup(run, `+${pts} ${tag} x${mult * diving}`, e.x, e.y - 10, 'hunter', pts >= 1000 ? 4 : 3);
+  popup(run, diving > 1 ? `+${pts} ${tag}` : `+${pts}`, e.x, e.y - 10, 'hunter', pts >= 1000 ? 3 : 2.5);
   return pts;
 }
 
@@ -18,7 +18,10 @@ export function scoreWraith(run, w) {
   const mult = heatMultiplier(run.ship.heat) * ZONES[run.zone].scoreX;
   const pts = WRAITH.points * mult;
   run.score += pts;
-  popup(run, `+${pts} WRAITH DOWN x${mult}`, w.x, w.y, 'bank', 4);
+  // Its bounty includes a shield, as a hot vent would have given: the brave choice is not the poorer one.
+  const shield = run.hearts < HEARTS;
+  if (shield) run.hearts++;
+  popup(run, `WRAITH DOWN +${pts}${shield ? ' +SHIELD' : ''}`, w.x, w.y, 'bank', 3.5);
   return pts;
 }
 
@@ -28,7 +31,7 @@ export function scoreCloseCall(run, h) {
   const pts = 25 * mult;
   run.score += pts;
   run.stats.closeCalls++;
-  popup(run, `+${pts} CLOSE CALL`, h.x, h.y - 30, 'close', 3);
+  popup(run, `+${pts} CLOSE`, h.x, h.y - 30, 'close', 2.5);
   run.events.push('close');
   return pts;
 }
@@ -43,7 +46,10 @@ export function scoreVent(run, banked, heat) {
   run.score += pts;
   run.stats.banks++;
   run.stats.bestBank = Math.max(run.stats.bestBank, pts);
-  popup(run, `VENTED +${pts}`, run.ship.x, 400, 'bank', 4);
+  // Venting from x6 or hotter also repairs a shield: running hot is how you stay alive.
+  const repair = heat >= VENT.repairAt && run.hearts < HEARTS;
+  if (repair) run.hearts++;
+  popup(run, repair ? `+${pts} +SHIELD` : `+${pts}`, run.ship.x, 330, 'bank', 3);
   return pts;
 }
 
@@ -56,24 +62,25 @@ export function scoreSurvivor(run) {
 
 /** A floating number in the sky: what was earned and why. */
 export function popup(run, text, x, y, tone, size = 3) {
-  // size is the pixel-font cell. Keep clear of the HUD bands and edges; step under any young popup it would overlap.
-  x = Math.max(190, Math.min(W - 190, x));
-  y = Math.max(150, Math.min(440, y));
+  // size is the pixel-font cell. Keep clear of the HUD bands and edges, and well above the fighter's row (never over
+  // the fighter or the fire about to reach it); step under any young popup it would overlap. At most two at a time.
+  x = Math.max(150, Math.min(W - 150, x));
+  y = Math.max(150, Math.min(330, y));
   for (const p of run.popups) {
-    if (p.t < 0.8 && Math.abs(p.x - x) < 320 && Math.abs(p.y - y) < 30) y = p.y + 32;
+    if (p.t < 0.6 && Math.abs(p.x - x) < 220 && Math.abs(p.y - y) < 26) y = p.y + 26;
   }
   run.popups.push({ text, x, y, t: 0, tone, size });
-  if (run.popups.length > 7) run.popups.shift();
+  if (run.popups.length > 2) run.popups.shift();
 }
 
 /** The class a run earns, by score: a letter grade and 1 to 5 bars. */
 export function rankFor(score) {
   const ranks = [
     [0, 'CLASS D', 1],
-    [6000, 'CLASS C', 2],
-    [15000, 'CLASS B', 3],
-    [30000, 'CLASS A', 4],
-    [50000, 'CLASS S', 5],
+    [25000, 'CLASS C', 2],
+    [70000, 'CLASS B', 3],
+    [140000, 'CLASS A', 4],
+    [240000, 'CLASS S', 5],
   ];
   let best = ranks[0];
   for (const r of ranks) if (score >= r[0]) best = r;

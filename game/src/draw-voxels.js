@@ -195,9 +195,10 @@ export function fighterPalette(heat) {
   const k = heat / 8;
   const hot = heat <= 0 ? null : heat < 3 ? mix([255, 70, 10], [255, 140, 20], heat / 3) : heat < 6 ? mix([255, 140, 20], [255, 220, 60], (heat - 3) / 3) : mix([255, 200, 50], [255, 160, 40], (heat - 6) / 2);
   return {
-    m: { c: mix([62, 72, 100], [120, 70, 60], k), s: 0.6 },
-    b: { c: mix([36, 80, 210], [200, 80, 30], k), s: 0.5 },
-    h: hot ? { c: hot, e: 0.65 + 0.35 * k } : { c: [50, 90, 170], s: 0.7 },
+    // Cold, it is light steel and bright blue, so it stands out from the dark sky; heat turns it to burnt orange.
+    m: { c: mix([150, 166, 205], [120, 70, 60], k), s: 0.6 },
+    b: { c: mix([60, 140, 255], [200, 80, 30], k), s: 0.5 },
+    h: hot ? { c: hot, e: 0.65 + 0.35 * k } : { c: [120, 210, 255], s: 0.7, e: 0.25 },
     g: heat >= 5 ? { c: [255, 235, 190], e: 0.9 } : { c: [90, 220, 255], e: 0.55 },
     e: { c: heat ? mix([255, 120, 40], [255, 240, 200], k) : [70, 150, 255], e: 1 },
     rim: heat >= 3 ? [255, 130, 50] : [70, 210, 255],

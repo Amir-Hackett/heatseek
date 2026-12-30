@@ -53,7 +53,8 @@ export function drawRunScene(ctx, run, o = {}) {
   const blackout = run.zone === 3;
   ctx.save();
   if (run.shake > 0) ctx.translate(Math.round(Math.sin(clock * 91) * run.shake * 0.6), Math.round(Math.cos(clock * 77) * run.shake * 0.6));
-  drawSpace(ctx, clock, blackout ? 0.7 : 1, run.zone);
+  // In play the sky is held darker than on the title, so the fire stands out from it.
+  drawSpace(ctx, clock, blackout ? 0.62 : 0.8, run.zone);
   const ship = run.ship;
 
   // Lancer warning lanes: red chevrons marching down the lane where the lunge will land.
@@ -75,7 +76,8 @@ export function drawRunScene(ctx, run, o = {}) {
   // A hot fighter lights the aliens near it from below.
   const glow = ship.heat >= 3 && !o.hideShip ? ship.heat / 8 : 0;
   for (const e of run.enemies) {
-    drawAlien(ctx, e, e.x, e.y, { alpha: blackout ? 0.85 : 1, locked: lockedOn(run, e) });
+    // A hit jolts it upward for a moment (drawn only; it is hit where it stands).
+    drawAlien(ctx, e, e.x, e.y - (e.kick ?? 0) * 60, { alpha: blackout ? 0.85 : 1, locked: lockedOn(run, e) });
     const near = glow * Math.max(0, 1 - Math.hypot(e.x - ship.x, e.y - SHIP.y) / 380);
     if (near > 0.02) bloom(ctx, e.x, e.y + 22, 56, '#ff7a20', near * 0.8);
   }

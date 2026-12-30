@@ -13,9 +13,18 @@ export function ranksFor(zone) {
 export function slotXY(run, c, r) {
   const sway = Math.sin(run.t * 0.7) * HORDE.sway;
   const breathe = 1 + Math.sin(run.t * 1.3) * 0.04;
-  const x = W / 2 + sway + (c - (HORDE.cols - 1) / 2) * HORDE.dx * breathe;
-  const y = HORDE.top + r * HORDE.dy + Math.sin(run.t * 2 + c * 0.6) * 5;
+  const x = (run.hordeX ?? W / 2) + sway + (c - (HORDE.cols - 1) / 2) * HORDE.dx * breathe;
+  const y = HORDE.top + (run.hordeSink ?? 0) + r * HORDE.dy + Math.sin(run.t * 2 + c * 0.6) * 5;
   return { x, y };
+}
+
+/** The formation hunts as a body: it slides toward the fighter and sinks lower the hotter the fighter runs. */
+function closeIn(run, dt) {
+  const span = ((HORDE.cols - 1) / 2) * HORDE.dx + HORDE.sway + 50;
+  const want = Math.max(span, Math.min(W - span, run.ship.x));
+  run.hordeX += Math.sign(want - run.hordeX) * Math.min(Math.abs(want - run.hordeX), HORDE.follow * dt);
+  const sink = run.ship.heat * HORDE.sink;
+  run.hordeSink += (sink - run.hordeSink) * Math.min(1, dt);
 }
 
 /** Fill every empty slot with the sector's hunters, warping in from above in a staggered stream. */
@@ -48,9 +57,11 @@ const ease = (p) => (p < 0 ? 0 : p > 1 ? 1 : p * p * (3 - 2 * p));
 export function moveHorde(run, dt) {
   const zone = ZONES[run.zone];
   const pace = zone.pace;
+  if (!run.attract) closeIn(run, dt);
   for (const e of run.enemies) {
     e.t += dt;
     e.flash = Math.max(0, e.flash - dt);
+    e.kick = Math.max(0, (e.kick ?? 0) - dt);
     const slot = slotXY(run, e.c, e.r);
     if (e.state === 'enter') {
       const p = ease(e.t / 1.25);
@@ -95,12 +106,11 @@ function tilt(e, dt, ship) {
 function diveStep(run, e, dt, pace, slot) {
   const ship = run.ship;
   if (e.kind === 'stalker') {
-    // A weaving S-curve that bends toward where the fighter is, spitting plasma on the way down.
-    e.lane += Math.sign(ship.x - e.lane) * Math.min(Math.abs(ship.x - e.lane), 30 * dt);
-    e.y += 235 * pace * dt;
+    // A weaving S-curve, spitting plasma on the way down. Its lane is where the fighter was when it peeled off: it weaves down that lane, it does not home.
+    e.y += 195 * pace * dt;
     const p = ease((e.y - e.ey) / (SHIP.y - e.ey));
-    e.x = e.ex + (e.lane - e.ex) * p + Math.sin(e.t * 3.4) * 32 * (1 - p * 0.5);
-    if (e.aim > 0 && e.y > e.ey + 50 + (2 - e.aim) * 90 && e.y < SHIP.y - 170) { e.aim--; fireSpark(run, e, true); }
+    e.x = e.ex + (e.lane - e.ex) * p + Math.sin(e.t * 3.4) * 28 * (1 - p * 0.6);
+    if (e.aim > 0 && e.y > e.ey + 50 + (2 - e.aim) * 90 && e.y < SHIP.y - 170) { e.aim--; fireSpark(run, e, run.zone >= 2); }
     if (e.y > H + 50) returnToRank(e);
   } else if (e.kind === 'husk') {
     // Drifts halfway down the sky, weeping acid drips, then rises back to its rank.
@@ -141,7 +151,7 @@ function returnToRank(e) {
 /** Spit a plasma spark: straight down, or aimed at the fighter (more often the hotter it runs). */
 export function fireSpark(run, e, aimed) {
   const pace = ZONES[run.zone].pace;
-  const speed = 190 * pace;
+  const speed = 175 * pace;
   let vx = (run.rng.next() - 0.5) * 60;
   let vy = speed;
   if (aimed) {
@@ -180,13 +190,16 @@ export function huntShip(run, dt) {
     if (shooters.length) {
       const e = shooters[run.rng.int(shooters.length)];
       if (e.kind === 'husk') fireDrip(run, e);
-      else fireSpark(run, e, run.rng.next() < 0.12 + 0.08 * run.ship.heat);
+      else fireSpark(run, e, run.rng.next() < 0.08 + 0.05 * run.ship.heat);
     }
   }
+  // Nothing dives in the first seconds; then they peel off, in twos once the fighter runs at x5 or hotter.
+  if (run.t < HORDE.calm) return;
   run.diveClock -= dt * hunger;
   if (run.diveClock <= 0) {
     run.diveClock += zone.diveEvery;
-    for (let i = 0; i < zone.divers; i++) {
+    const divers = zone.divers + (run.ship.heat >= 4 ? 1 : 0);
+    for (let i = 0; i < divers; i++) {
       const pool = holding.filter((e) => e.state === 'hold');
       if (!pool.length) break;
       peelOff(run, pool[run.rng.int(pool.length)]);

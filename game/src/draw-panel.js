@@ -52,12 +52,12 @@ export function drawPanel(ctx, run, clock) {
   // Bottom left: shields as small copies of the fighter. Bottom right: sector badges.
   drawText(ctx, 'SHIELDS', 28, H - 44, 2, INK.C, 'left', { glow: 0.3, alpha: 0.85 });
   for (let i = 0; i < HEARTS; i++) {
-    drawArt(ctx, playArt('fighter', 0, 0), 44 + i * 36, H - 20, { scale: 0.32, alpha: i < run.hearts ? 1 : 0.2, glow: i < run.hearts ? 0.6 : 0, shadow: false });
+    drawArt(ctx, playArt('fighter', 0, 0), 44 + i * 32, H - 20, { scale: 0.32, alpha: i < run.hearts ? 1 : 0.2, glow: i < run.hearts ? 0.6 : 0, shadow: false });
   }
   const ready = run.ship.ventCd <= 0;
   const bank = VENT.bankPerHeat * (heat * (heat + 1)) / 2 * ZONES[run.zone].scoreX;
   const vent = run.ship.ventT > 0 ? 'VENTING' : !ready ? 'COOLING' : heat ? `↓ VENT +${num(bank)}` : '↓ VENT READY';
-  drawText(ctx, vent, 160, H - 20, 2, ready && heat ? INK.Y : INK.C, 'left', { glow: 0.4, alpha: ready ? 1 : 0.5 });
+  drawText(ctx, vent, 44 + HEARTS * 32 + 8, H - 20, 2, ready && heat ? INK.Y : INK.C, 'left', { glow: 0.4, alpha: ready ? 1 : 0.5 });
 
   drawText(ctx, 'SECTOR', W - 28 - 4 * 30 - 8, H - 20, 2, INK.C, 'right', { glow: 0.3, alpha: 0.85 });
   for (let i = 0; i < ZONES.length; i++) {

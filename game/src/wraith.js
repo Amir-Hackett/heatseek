@@ -1,5 +1,6 @@
-// The Wraith locks on: the hunter that heat calls in. It warns, drops in over the fighter, locks its four eyes on,
-// then strikes in a dive that bends toward it. ↓ (vent) before the strike breaks the lock. Pure and seeded.
+// The Wraith locks on: the hunter that heat calls in. It warns, drops in over the fighter, locks its eyes on, fixes
+// its lane, then strikes straight down it. ↓ (vent) before the strike breaks the lock; leaving the lane dodges it;
+// enough fire while it is locked on brings it down. Pure and seeded.
 import { WRAITH, SHIP, W, H, ZONES } from './rules.js';
 
 /** Heat at x6 or more calls the Wraith; Blackout calls it once whatever the heat. */
@@ -8,8 +9,11 @@ export function wraithStirs(run, dt) {
   if (run.wraith || run.wraithCd > 0 || run.over) return;
   const hot = run.ship.heat >= WRAITH.heat;
   const dark = run.zone === 3 && !run.blackoutWraith;
-  if (!hot && !dark) return;
+  // Its first visit comes at WRAITH.firstAt whatever the heat: every player meets it.
+  const first = !run.wraithMet && run.t >= WRAITH.firstAt && !run.attract;
+  if (!hot && !dark && !first) return;
   if (dark) run.blackoutWraith = true;
+  run.wraithMet = true;
   const x = Math.max(140, Math.min(W - 140, run.ship.x));
   run.wraith = { state: 'warn', t: 0, x, y: -150, vx: 0, vy: 0, hp: WRAITH.hp + run.zone * 2, flash: 0, lock: 0, turn: 0, turnT: 0, path: [] };
   run.events.push('siren');
@@ -37,32 +41,20 @@ export function moveWraith(run, dt) {
     w.lock = 0.6 * p;
     if (w.t >= WRAITH.warn) { w.state = 'lock'; w.t = 0; run.events.push('lock'); }
   } else if (w.state === 'lock') {
-    w.x += (clampX(ship.x) - w.x) * Math.min(1, 4 * dt);
+    // It tracks the fighter, then for the last `commit` seconds holds its lane: the lane it will strike down.
+    if (!committed(w)) w.x += (clampX(ship.x) - w.x) * Math.min(1, 4 * dt);
     w.y = WRAITH.top + Math.sin(w.t * 30) * 2;
     w.lock = 0.6 + 0.4 * Math.min(1, w.t / WRAITH.lock);
     if (w.t >= WRAITH.lock) {
-      const speed = WRAITH.speed * ZONES[run.zone].pace;
-      const dx = ship.x - w.x, dy = SHIP.y - w.y;
-      const d = Math.hypot(dx, dy);
-      w.vx = (dx / d) * speed;
-      w.vy = (dy / d) * speed;
+      w.vx = 0;
+      w.vy = WRAITH.speed * ZONES[run.zone].pace;
       w.state = 'strike';
       w.t = 0;
       run.events.push('strike');
     }
   } else if (w.state === 'strike') {
-    // The dive bends toward the fighter while it is still far above it, then runs straight.
-    if (w.y < SHIP.y - 160) {
-      const want = Math.atan2(SHIP.y - w.y, ship.x - w.x);
-      const now = Math.atan2(w.vy, w.vx);
-      let da = want - now;
-      while (da > Math.PI) da -= 2 * Math.PI;
-      while (da < -Math.PI) da += 2 * Math.PI;
-      const a = now + Math.max(-WRAITH.steer * dt, Math.min(WRAITH.steer * dt, da));
-      const speed = Math.hypot(w.vx, w.vy);
-      w.vx = Math.cos(a) * speed;
-      w.vy = Math.sin(a) * speed;
-    }
+    // Straight down its lane, accelerating: a fighter that has left the lane is missed.
+    w.vy += 500 * dt;
     w.x += w.vx * dt;
     w.y += w.vy * dt;
     if (w.y > H + 170 || w.x < -200 || w.x > W + 200) leave(run, WRAITH.cooldown);
@@ -79,15 +71,20 @@ export function moveWraith(run, dt) {
   if (want !== w.turn && w.turnT <= 0) { w.turn += Math.sign(want - w.turn); w.turnT = 0.07; }
 }
 
-/** Where the strike will go, from the Wraith toward the fighter, bending as the dive will: the warning line. */
+/** Has the Wraith stopped tracking and fixed its lane? */
+export function committed(w) {
+  return w.state === 'lock' && w.t >= WRAITH.lock - WRAITH.commit;
+}
+
+/** The warning line: while it tracks, a curve bending from the Wraith to the fighter; once its lane is fixed, the
+ *  lane itself, straight down. */
 export function strikeLine(run, n = 12) {
   const w = run.wraith;
   if (!w || (w.state !== 'lock' && w.state !== 'warn')) return [];
   const pts = [];
-  const sx = run.ship.x, sy = SHIP.y;
+  const sx = committed(w) ? w.x : run.ship.x, sy = SHIP.y;
   for (let i = 1; i <= n; i++) {
     const t = i / n;
-    // A curve that leaves the Wraith straight down and arrives at the fighter.
     pts.push([w.x + (sx - w.x) * t * t, w.y + 70 + (sy - w.y - 70) * t]);
   }
   return pts;

@@ -9,9 +9,12 @@ export const INK = {
 
 // The ships are voxel models (voxels.js). Here: the fire and the pickups, still drawn as flat cells.
 const BOLT = ['W', 'W', 'W', 'W'];
-const PLASMA = ['.R.', 'RWR', 'RWR', '.R.'];
-const ACID = ['.G.', 'GGG', 'GWG', '.G.'];
-const CELL = ['..Y..', '.YWY.', 'YWWWY', '.YWY.', '..Y..'];
+// Friend and foe never share a shape: enemy plasma is a red spike pointing down, acid a fat green drop; a heat cell
+// is a hollow gold ring, larger than both, that drifts toward the fighter.
+const PLASMA = ['.R.', 'RWR', 'RWR', 'RWR', '.W.'];
+const ACID = ['..G..', '.GGG.', 'GGWGG', 'GGGGG', '.GGG.'];
+const CELL = ['.YYYY.', 'YY..YY', 'Y.WW.Y', 'Y.WW.Y', 'YY..YY', '.YYYY.'];
+const HEAVY = ['OO', 'WW', 'WW', 'WW', 'OO'];
 const DOT = ['W'];
 
 /** Build a sprite from rows of colour letters ('.' is empty) at a cell size, with its hit rectangles. */
@@ -37,8 +40,9 @@ function frameOf(rows, cell) {
 
 export const SPRITES = {
   bolt: makeSprite(BOLT, 5),
-  plasma: makeSprite(PLASMA, 6),
-  acid: makeSprite(ACID, 6),
+  heavy: makeSprite(HEAVY, 5),
+  plasma: makeSprite(PLASMA, 5),
+  acid: makeSprite(ACID, 4),
   cell: makeSprite(CELL, 5),
   dot: makeSprite(DOT, 1),
 };
