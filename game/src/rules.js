@@ -52,7 +52,7 @@ export const CLOSE_CALL_PX = 24;
 export const HUNGER_PER_HEAT = 0.08;
 export const SURVIVOR_BONUS = 1000;
 
-// Horde layout: 4 columns by 2 ranks of large ships with open lanes between them, swaying as one and leaning toward
+// Horde layout: 5 columns by 2 ranks of large ships with open lanes between them, swaying as one and leaning toward
 // the fighter (follow, px/s), lower the hotter it runs (sink px per heat). Empty slots refill every `refill` seconds.
 // Nothing dives before `calm` seconds.
 export const HORDE = { cols: 5, rows: 2, dx: 162, dy: 128, top: 150, sway: 40, follow: 140, sink: 9, refill: 2, calm: 5 };
