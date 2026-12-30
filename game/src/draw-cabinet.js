@@ -4,7 +4,7 @@ import { INK, textRows } from './pixels.js';
 import { MODELS, blownApart, modelOf, poseMatrix, turn, project } from './voxels.js';
 import { rankFor } from './heat-score.js';
 import { drawText, textWidth, bloom } from './draw-pixels.js';
-import { renderModel, drawArt, playArt, fighterPalette, wraithPalette, burntPalette } from './draw-voxels.js';
+import { renderModel, drawArt, playArt, fighterPalette, wraithPalette, burntPalette, alienPalette } from './draw-voxels.js';
 import { num } from './draw-panel.js';
 
 /** One solid bar-shaped prompt: dark pixel type on magenta, pulsing. */
@@ -39,16 +39,17 @@ const HOT_METAL = ['#ffffff', '#ffffff', '#ffe8c0', '#ffc070', '#ff9a3a', '#ff6a
  * one line, one prompt, and a strip of true totals.
  */
 export function drawTitle(ctx, demo, clock) {
-  // A few of the ranks behind, every one turned toward the heat, eyes white.
-  const ranks = [[96, 300, 'stalker', 3], [214, 380, 'husk', 3], [900, 470, 'lancer', -3]];
-  ranks.forEach(([x, y, kind, step], i) => {
-    const sway = Math.sin(clock * 1.4 + i) * 4;
-    drawArt(ctx, playArt(kind, step, 'L'), x, y + sway, { alpha: 0.95 });
-  });
+  // Two of the ranks, close enough to know: stalkers banking in toward the heat, eyes white.
+  const stalker = closeUp('stalker', () => renderModel(MODELS.stalker, alienPalette('stalker', true), { yaw: 0.5, roll: 0.35 }, 6.5));
+  [[118, 318], [262, 270]].forEach(([x, y], i) => drawArt(ctx, stalker, x, y + Math.sin(clock * 1.4 + i) * 4));
   // The Wraith, face on and close, its near claw in front of the fighter and its far claw behind: two renders of
   // one model in one pose, so they meet exactly. The fighter's white-hot light falls on its face and inner claws.
   const [back, near] = closeUp('wraith', () => {
     const pal = wraithPalette(true);
+    // A lighter gunmetal body and a wide cyan outline along its whole edge, so it holds against the sky.
+    pal.k = { c: [78, 80, 112], s: 0.9 };
+    pal.outline = 1;
+    pal.outlineW = 5;
     // The fighter's white heat on the face and inner claws, and the throat's fire on the teeth and inside of the jaw.
     pal.lights = [{ p: [-4, -42, -8], c: [255, 225, 170], k: 1.5, r: 20 }, { p: [0, -19, -2], c: [255, 150, 60], k: 1.1, r: 5 }];
     const cells = MODELS.wraith.cells;
@@ -62,6 +63,8 @@ export function drawTitle(ctx, demo, clock) {
   const bob = Math.sin(clock * 2) * 4;
   const fx = 600, fy = 418 + bob;
 
+  // A cold violet glow behind its body, so its dark mass stands off the sky.
+  bloom(ctx, ox + head[0], oy + head[1] - 40, 330, '#7a4cff', 0.4);
   drawArt(ctx, back, ox, oy);
   // A small, tight glow round each eye: the slit and its pupil keep their shape.
   for (const side of [-1, 1]) {
@@ -135,10 +138,12 @@ export function drawGameOver(ctx, run, clock) {
       const wraith = closeUp('seizer', () => {
         const pal = wraithPalette(true);
         // The burning wreck lights its face and claws from below, and a cold light picks out the rest.
-        pal.lights = [{ p: [0, -34, -8], c: [255, 170, 80], k: 2.4, r: 22 }, { p: [0, -10, 30], c: [170, 220, 255], k: 1.4, r: 40 }];
+        pal.lights = [{ p: [0, -34, -8], c: [255, 170, 80], k: 3.4, r: 24 }, { p: [0, -10, 30], c: [170, 220, 255], k: 2.2, r: 44 }];
+        pal.outlineW = 2;
         return renderModel(MODELS.wraith, pal, { pitch: -0.45 }, 7.5);
       });
-      // The wreck held between the claw tips, still glowing, lighting the jaw above it.
+      // The wreck held between the claw tips, still glowing, lighting the jaw above it; a cold glow behind the Wraith.
+      bloom(ctx, 250, 190, 240, '#7a4cff', 0.4);
       drawArt(ctx, wraith, 250, 196 + bob * 0.5);
       bloom(ctx, 250, 318 + bob, 170, '#ff7a20', 0.85);
       drawArt(ctx, burnt, 250, 322 + bob, { glow: 1 });

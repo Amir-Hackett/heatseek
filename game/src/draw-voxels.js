@@ -126,7 +126,7 @@ export function renderModel(model, pal, pose, s) {
       gg.fill();
     }
   }
-  rimPass(crisp, pal.rim, RES * Math.min(2.5, Math.max(1, s * 0.4)));
+  rimPass(crisp, pal.rim, RES * Math.min(2.5, Math.max(1, s * 0.4)), pal.outline ?? 0, RES * (pal.outlineW ?? 1));
   const bloom = canvas(W * RES, H * RES);
   const bg = bloom.getContext('2d');
   bg.filter = `blur(${Math.min(7, Math.max(3, s * 1.6)) * RES}px)`;
@@ -141,13 +141,29 @@ export function renderModel(model, pal, pose, s) {
   return { crisp, bloom, shadow, ox, oy, W, H, s, hit };
 }
 
-/** Rim light in screen space: pixels whose up-right neighbour is empty take the rim colour, the edge brightest. */
-function rimPass(cv, rim, reach) {
+/** Rim light in screen space: pixels whose up-right neighbour is empty take the rim colour, the edge brightest.
+ *  With `outline` (0..1), every edge pixel also takes it, so the shape reads as one clean outline on a dark sky. */
+function rimPass(cv, rim, reach, outline = 0, width = RES) {
   const g = cv.getContext('2d');
   const img = g.getImageData(0, 0, cv.width, cv.height);
   const d = img.data;
   const w = cv.width, h = cv.height;
   const R = Math.max(1, Math.round(reach));
+  // For the outline: each solid pixel's distance (in steps, up to width + 1) to the nearest empty one, in two passes.
+  let D = null;
+  if (outline) {
+    const cap = width + 1;
+    D = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) D[i] = d[i * 4 + 3] < 100 ? 0 : cap;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (D[i]) D[i] = Math.min(D[i], (x ? D[i - 1] : 0) + 1, (y ? D[i - w] : 0) + 1);
+    }
+    for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+      const i = y * w + x;
+      if (D[i]) D[i] = Math.min(D[i], (x < w - 1 ? D[i + 1] : 0) + 1, (y < h - 1 ? D[i + w] : 0) + 1);
+    }
+  }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x;
     if (d[i * 4 + 3] < 200) continue;
@@ -156,6 +172,7 @@ function rimPass(cv, rim, reach) {
       const xx = x + t, yy = y - t;
       if (xx >= w || yy < 0 || d[(yy * w + xx) * 4 + 3] < 100) { k = 1 - (t - 1) / R; break; }
     }
+    if (D && D[i] <= width) k = Math.max(k, outline * (1 - (D[i] - 1) / width / 2));
     if (!k) continue;
     k *= 0.8;
     d[i * 4] = d[i * 4] * (1 - k) + rim[0] * k;
@@ -209,8 +226,8 @@ export function fighterPalette(heat) {
 /** The burnt fighter of a lost run: charred steel, embers still glowing in its seams. */
 export function burntPalette() {
   return {
-    m: { c: [40, 34, 34], s: 0.3 }, b: { c: [60, 30, 20], s: 0.3 }, h: { c: [255, 90, 20], e: 0.8 },
-    g: { c: [60, 50, 50], s: 0.6 }, e: { c: [255, 60, 20], e: 0.7 }, rim: [255, 90, 40], warm: [180, 50, 10],
+    m: { c: [96, 78, 72], s: 0.4 }, b: { c: [140, 66, 40], s: 0.4 }, h: { c: [255, 110, 30], e: 0.9 },
+    g: { c: [120, 100, 96], s: 0.6 }, e: { c: [255, 80, 30], e: 0.8 }, rim: [255, 150, 70], outline: 0.6, warm: [220, 80, 20],
   };
 }
 
@@ -231,6 +248,7 @@ export function wraithPalette(locked, warm = null) {
     T: { c: [255, 120, 30], e: 1 },
     // A cold cyan rim: a colour none of the skies use, so its outline holds against any sector.
     rim: [60, 255, 230],
+    outline: 0.9,
     warm,
   };
 }
@@ -238,9 +256,10 @@ export function wraithPalette(locked, warm = null) {
 /** The ranks: each kind its own colours; eyes go white when they lock on. */
 export function alienPalette(kind, locked, warm = null) {
   const eye = locked ? { c: [255, 250, 240], e: 1 } : null;
-  if (kind === 'stalker') return { r: { c: [210, 24, 44], s: 0.5 }, q: { c: [110, 12, 34], s: 0.4 }, E: eye ?? { c: [255, 220, 40], e: 1 }, rim: [255, 140, 60], warm };
-  if (kind === 'husk') return { G: { c: [34, 120, 60], s: 0.7 }, l: { c: [120, 255, 110], e: 0.5 }, p: { c: [255, 40, 200], e: 0.9 }, E: eye ?? { c: [255, 180, 240], e: 1 }, rim: [120, 255, 220], warm };
-  return { w: { c: [225, 225, 240], s: 0.9 }, u: { c: [140, 60, 255], s: 0.5 }, E: eye ?? { c: [255, 30, 50], e: 1 }, c: { c: [40, 230, 255], e: 1 }, rim: [190, 120, 255], warm };
+  // Bright bodies and a clean bright outline all round, so each alien reads as one shape on the dark play sky.
+  if (kind === 'stalker') return { r: { c: [255, 70, 80], s: 0.5 }, q: { c: [190, 36, 70], s: 0.4 }, E: eye ?? { c: [255, 220, 40], e: 1 }, rim: [255, 200, 120], outline: 0.85, warm };
+  if (kind === 'husk') return { G: { c: [70, 200, 100], s: 0.7 }, l: { c: [150, 255, 130], e: 0.5 }, p: { c: [255, 40, 200], e: 0.9 }, E: eye ?? { c: [255, 180, 240], e: 1 }, rim: [190, 255, 220], outline: 0.85, warm };
+  return { w: { c: [235, 235, 250], s: 0.9 }, u: { c: [170, 100, 255], s: 0.5 }, E: eye ?? { c: [255, 30, 50], e: 1 }, c: { c: [40, 230, 255], e: 1 }, rim: [220, 180, 255], outline: 0.85, warm };
 }
 
 // ---- Play frames: every model at play scale, in every tilt step and look, rendered ahead of play ----
