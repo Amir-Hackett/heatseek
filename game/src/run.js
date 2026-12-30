@@ -1,9 +1,11 @@
 // One 60-second sortie: rising sectors, hits, heat, game over and a clean restart. Pure and seeded: no DOM, no clock.
-import { RUN_SECONDS, ZONES, HUNTERS, HEARTS, SHIP, VENT, DROP, CLOSE_CALL_PX, MAX_HEAT, W, H, zoneAt, heatMultiplier } from './rules.js';
+import { RUN_SECONDS, ZONES, HUNTERS, HEARTS, SHIP, SHOT, VENT, DROP, HORDE, WRAITH, CLOSE_CALL_PX, MAX_HEAT, W, H, zoneAt, heatMultiplier } from './rules.js';
 import { newShip, flyShip, autoFireCannon, ventHeat, heatUp, gapToShip } from './ship.js';
+import { wraithStirs, moveWraith, wraithDowned } from './wraith.js';
 import { spawnHorde, moveHorde, huntShip } from './horde.js';
-import { scoreHunter, scoreCloseCall, scoreVent, scoreSurvivor, popup } from './heat-score.js';
-import { SPRITES, maskGap, alienFrame, hazardSprite } from './pixels.js';
+import { scoreHunter, scoreWraith, scoreCloseCall, scoreVent, scoreSurvivor, popup } from './heat-score.js';
+import { SPRITES, maskGap, hazardSprite } from './pixels.js';
+import { alienFrame, hitFrame } from './voxels.js';
 
 export const STEP = 1 / 60;
 
@@ -13,9 +15,13 @@ export function newRun(seed, best = 0, attract = false) {
     seed, rng: makeRng(seed), t: 0, attract, zone: 0, zoneT: 0, wave: 0, nextId: 1,
     ship: newShip(), hearts: HEARTS, score: 0, best, newBest: false,
     shots: [], enemies: [], hazards: [], drops: [], popups: [], particles: [],
-    sparkClock: 1.6, diveClock: 2.4, waveClock: 0, shake: 0, flash: 0,
+    // A gentle opening: the first fire comes at 2.6 s, the first dive not before HORDE.calm, and two heat cells fall
+    // to teach the heat before anything is aimed at the fighter.
+    sparkClock: 2.6, diveClock: HORDE.calm, waveClock: 0, refillClock: HORDE.refill, lessons: 0, shake: 0, flash: 0,
+    hordeX: W / 2, hordeSink: 0,
+    wraith: null, wraithCd: WRAITH.firstAt, wraithMet: false, blackoutWraith: false,
     over: false, overT: 0, reason: '', cause: '', events: [], ventWas: false,
-    stats: { kills: 0, maxHeat: 0, banks: 0, bestBank: 0, closeCalls: 0, hits: 0, zoneReached: 0 },
+    stats: { kills: 0, maxHeat: 0, banks: 0, bestBank: 0, closeCalls: 0, hits: 0, zoneReached: 0, wraiths: 0, locksBroken: 0, shots: 0, boltHits: 0 },
   };
   spawnHorde(run);
   return run;
@@ -41,8 +47,20 @@ export function stepRun(run, input, dt = STEP) {
     run.waveClock += dt;
     if (run.waveClock > 0.7) { run.waveClock = 0; spawnHorde(run); }
   }
+  // Empty slots refill every few seconds, so the sky is never empty.
+  run.refillClock -= dt;
+  if (run.refillClock <= 0) {
+    run.refillClock = HORDE.refill;
+    if (run.enemies.length < HORDE.cols * HORDE.rows) spawnHorde(run);
+  }
 
   const ship = run.ship;
+  // The lesson: two heat cells fall to either side of the fighter early on.
+  if (!run.attract && run.lessons < 2 && run.t > 1.4 + run.lessons * 1.8) {
+    const side = run.lessons ? -1 : 1;
+    run.drops.push({ x: Math.max(80, Math.min(W - 80, ship.x + side * 110)), y: 150, t: 0 });
+    run.lessons++;
+  }
   flyShip(ship, input, dt);
   if (input.vent && !run.ventWas && ship.ventCd <= 0) {
     const g = ship.heat;
@@ -54,10 +72,13 @@ export function stepRun(run, input, dt = STEP) {
   if (!run.attract) autoFireCannon(run, dt);
   moveHorde(run, dt);
   huntShip(run, dt);
+  wraithStirs(run, dt);
+  moveWraith(run, dt);
   moveBolts(run, dt);
   moveHazards(run, dt);
   moveDrops(run, dt);
   diversBite(run);
+  wraithSeizes(run);
 
   if (!run.over && run.t >= RUN_SECONDS) {
     run.t = RUN_SECONDS;
@@ -70,15 +91,38 @@ export function stepRun(run, input, dt = STEP) {
 function moveBolts(run, dt) {
   const keep = [];
   for (const s of run.shots) {
+    // Heat-seeking bolts: each bends toward the nearest alien just ahead of it (within SHOT.seek px to the side).
+    let aim = null;
+    for (const e of run.enemies) {
+      if (e.y > s.y - 10 || e.y < 20 || Math.abs(e.x - s.x) > SHOT.seek) continue;
+      if (!aim || s.y - e.y < s.y - aim.y) aim = e;
+    }
+    s.vx = aim ? Math.max(-SHOT.bend, Math.min(SHOT.bend, (aim.x - s.x) * 6)) : (s.vx ?? 0) * 0.9;
+    s.x += s.vx * dt;
     s.y += s.vy * dt;
+    const w = run.wraith;
+    const dmg = s.heavy ? 2 : 1;
+    const shape = s.heavy ? SPRITES.heavy : SPRITES.bolt;
+    if (w && w.y > 40 && w.state !== 'retreat' && maskGap(shape, s.x, s.y, hitFrame('wraith', w.turn), w.x, w.y, 1) <= 0) {
+      // While it warns its plates are shut and fire glances off; once it locks on, its jaw opens and hits land.
+      run.stats.boltHits++;
+      if (w.state !== 'warn') w.hp -= dmg;
+      w.flash = 0.1;
+      if (w.hp <= 0) popWraith(run, w);
+      else run.events.push('clang');
+      continue;
+    }
     let hit = null;
     for (const e of run.enemies) {
       if (e.y < 20) continue;
-      if (maskGap(SPRITES.bolt, s.x, s.y, alienFrame(e), e.x, e.y, 1) <= 0) { hit = e; break; }
+      if (maskGap(shape, s.x, s.y, alienFrame(e), e.x, e.y, 1) <= 0) { hit = e; break; }
     }
     if (hit) {
-      hit.hp--;
+      // A hit flashes the alien and jolts it upward.
+      run.stats.boltHits++;
+      hit.hp -= dmg;
       hit.flash = 0.12;
+      hit.kick = 0.12;
       if (hit.hp <= 0) popHunter(run, hit);
       else run.events.push('thud');
     } else if (s.y > -20) keep.push(s);
@@ -89,11 +133,31 @@ function moveBolts(run, dt) {
 function popHunter(run, e) {
   scoreHunter(run, e);
   run.enemies = run.enemies.filter((o) => o !== e);
-  for (let i = 0; i < HUNTERS[e.kind].drops; i++) {
+  const avg = HUNTERS[e.kind].drops;
+  const n = Math.floor(avg) + (run.rng.next() < avg % 1 ? 1 : 0);
+  for (let i = 0; i < n; i++) {
     run.drops.push({ x: e.x + (i ? 18 : 0), y: e.y, t: run.rng.next() * 6 });
   }
   burst(run, e.x, e.y, 16, 'hunter', 220);
   run.events.push('pop');
+}
+
+function popWraith(run, w) {
+  scoreWraith(run, w);
+  for (let i = 0; i < 3; i++) run.drops.push({ x: w.x + (i - 1) * 40, y: w.y, t: run.rng.next() * 6 });
+  burst(run, w.x, w.y, 40, 'hunter', 340);
+  burst(run, w.x, w.y, 20, 'heat', 200);
+  run.shake = 12;
+  run.events.push('wraithDown');
+  wraithDowned(run);
+}
+
+/** The Wraith's claws: touching its drawn cells costs a shield, like any diver. */
+function wraithSeizes(run) {
+  const w = run.wraith;
+  const ship = run.ship;
+  if (!w || w.state === 'retreat' || ship.inv > 0 || run.attract || run.over) return;
+  if (gapToShip(ship, hitFrame('wraith', w.turn), w.x, w.y, 1) <= 0) hurtShip(run, 'SEIZED BY THE WRAITH');
 }
 
 function moveHazards(run, dt) {
@@ -125,11 +189,17 @@ function moveDrops(run, dt) {
   for (const d of run.drops) {
     d.t += dt;
     d.y += DROP.fall * dt;
-    d.x += Math.sin(d.t * 2.5) * 30 * dt;
+    // A heat cell drifts toward a fighter that comes near it: reaching for it is rewarded, not punished.
+    const near = Math.hypot(d.x - ship.x, d.y - SHIP.y);
+    if (near < DROP.pull && !run.attract) {
+      const k = (DROP.drift * dt) / Math.max(1, near);
+      d.x += (ship.x - d.x) * k;
+      d.y += (SHIP.y - d.y) * k * 0.6;
+    } else d.x += Math.sin(d.t * 2.5) * 30 * dt;
     if (Math.hypot(d.x - ship.x, d.y - SHIP.y) < DROP.catchR) {
       heatUp(ship);
       run.stats.maxHeat = Math.max(run.stats.maxHeat, ship.heat);
-      if (ship.heat >= MAX_HEAT) popup(run, `MAX HEAT x${heatMultiplier(MAX_HEAT)}`, ship.x, SHIP.y - 82, 'heat', 3);
+      if (ship.heat >= MAX_HEAT) popup(run, `MAX HEAT x${heatMultiplier(MAX_HEAT)}`, ship.x, 300, 'heat', 3);
       burst(run, d.x, d.y, 12, 'heat', 160);
       run.events.push('catch');
       continue;
@@ -153,19 +223,19 @@ function diversBite(run) {
   }
 }
 
-/** The fighter is hit: a shield and all unvented heat are lost. No shields left ends the run. */
+/** The fighter is hit: a shield and half its unvented heat are lost. No shields left ends the run. */
 function hurtShip(run, cause) {
   const ship = run.ship;
   run.hearts--;
   run.stats.hits++;
-  const lost = ship.heat;
-  ship.heat = 0;
+  ship.heat = Math.floor(ship.heat * SHIP.keepHeat);
   ship.inv = SHIP.invuln;
   ship.hitT = 0.6;
   run.shake = 14;
   run.flash = 0.25;
   run.cause = cause;
-  popup(run, lost > 0 ? `SHIELD DOWN · HEAT x${lost + 1} LOST` : 'SHIELD DOWN', ship.x, SHIP.y - 92, 'hurt', 3);
+  // The label stands well above the fighter, clear of it and of the fire coming down on it.
+  popup(run, 'SHIELD DOWN', ship.x, SHIP.y - 170, 'hurt', 2.5);
   burst(run, ship.x, SHIP.y, 20, 'ship', 260);
   run.events.push('hit');
   if (run.hearts <= 0) endRun(run, 'downed', cause);
@@ -205,7 +275,7 @@ function ageEffects(run, dt) {
   run.shake = Math.max(0, run.shake - 40 * dt);
   run.flash = Math.max(0, run.flash - dt);
   for (const p of run.popups) { p.t += dt; p.y -= 34 * dt; }
-  run.popups = run.popups.filter((p) => p.t < 1.2);
+  run.popups = run.popups.filter((p) => p.t < 0.9);
   for (const p of run.particles) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94; }
   run.particles = run.particles.filter((p) => p.t < p.life);
 }
