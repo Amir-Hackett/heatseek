@@ -49,7 +49,13 @@ export function drawPanel(ctx, run, clock) {
   readout(ctx, 'HI-SCORE', num(Math.max(run.best, run.score)), 630, 3, INK.W, 'center');
   readout(ctx, 'SECTOR', ZONES[run.zone].name, W - 28, 3, run.zone === 3 ? INK.M : INK.W, 'right');
 
-  // Bottom left: shields as small copies of the fighter. Bottom right: sector badges.
+  // Bottom left: shields as small copies of the fighter. Bottom right: sector badges. Each on a dark plate, so
+  // fire and heat cells falling past never blur them.
+  ctx.globalAlpha = 0.6;
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(16, H - 56, 44 + HEARTS * 32 + 8 + 196 - 16, 50);
+  ctx.fillRect(W - 28 - 4 * 30 - 8 - 112, H - 36, 4 * 30 + 8 + 112 + 16, 30);
+  ctx.globalAlpha = 1;
   drawText(ctx, 'SHIELDS', 28, H - 44, 2, INK.C, 'left', { glow: 0.3, alpha: 0.85 });
   for (let i = 0; i < HEARTS; i++) {
     drawArt(ctx, playArt('fighter', 0, 0), 44 + i * 32, H - 20, { scale: 0.32, alpha: i < run.hearts ? 1 : 0.2, glow: i < run.hearts ? 0.6 : 0, shadow: false });
