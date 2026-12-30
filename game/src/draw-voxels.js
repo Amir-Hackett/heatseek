@@ -36,7 +36,9 @@ function glowField(model, pal) {
     for (const [gx, gy, gz, gm] of glowing) {
       const d2 = (gx - x) ** 2 + (gy - y) ** 2 + (gz - z) ** 2;
       if (d2 > 10) continue;
-      const k = pal[gm].e / (1 + d2 * 0.8);
+      // `spill` (default: the glow) is how much a glowing cell lights its neighbours: eyes keep it small, so they
+      // stay a hard shape in a dark face.
+      const k = (pal[gm].spill ?? pal[gm].e) / (1 + d2 * 0.8);
       r += pal[gm].c[0] * k; g += pal[gm].c[1] * k; b += pal[gm].c[2] * k;
     }
     if (r + g + b > 0) lit.set(`${x},${y},${z}`, [r, g, b]);
@@ -191,7 +193,7 @@ const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 /** The fighter at a heat level 0..8: dark steel and blue when cold; heat cells orange, then yellow, then white. */
 export function fighterPalette(heat) {
   const k = heat / 8;
-  const hot = heat <= 0 ? null : heat < 3 ? mix([255, 70, 10], [255, 140, 20], heat / 3) : heat < 6 ? mix([255, 140, 20], [255, 220, 60], (heat - 3) / 3) : mix([255, 220, 60], [255, 252, 235], (heat - 6) / 2);
+  const hot = heat <= 0 ? null : heat < 3 ? mix([255, 70, 10], [255, 140, 20], heat / 3) : heat < 6 ? mix([255, 140, 20], [255, 220, 60], (heat - 3) / 3) : mix([255, 200, 50], [255, 160, 40], (heat - 6) / 2);
   return {
     m: { c: mix([62, 72, 100], [120, 70, 60], k), s: 0.6 },
     b: { c: mix([36, 80, 210], [200, 80, 30], k), s: 0.5 },
@@ -220,8 +222,11 @@ export function wraithPalette(locked, warm = null) {
     w: { c: [86, 88, 112], s: 1 },
     c: { c: [255, 40, 70], e: 0.9 },
     n: { c: [190, 70, 255], e: 1 },
-    E: locked ? { c: [255, 250, 245], e: 1 } : { c: [255, 40, 30], e: 1 },
-    t: { c: [230, 220, 200], s: 0.9 },
+    // The eyes: a hot slit (orange when locked on, red before) with a white-hot pupil aimed at the fighter.
+    E: locked ? { c: [255, 140, 20], e: 0.95, spill: 0.12 } : { c: [235, 30, 24], e: 0.9, spill: 0.12 },
+    P: { c: [255, 255, 235], e: 1, spill: 0.1 },
+    // The teeth catch the throat's fire.
+    t: { c: [255, 232, 200], s: 0.9 },
     T: { c: [255, 120, 30], e: 1 },
     // A cold cyan rim: a colour none of the skies use, so its outline holds against any sector.
     rim: [60, 255, 230],
@@ -294,7 +299,8 @@ export function paintSky(w, h, look, seed = 7) {
     g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
   const [sx, sy] = look.star;
-  for (const [rad, col] of [[420, look.cloudA + '40'], [200, look.halo + '70'], [80, '#ffffffaa'], [26, '#ffffffff']]) {
+  // The sector's star: a soft halo and a small core, kept below the brightness of fire so bullets stand out on it.
+  for (const [rad, col] of [[420, look.cloudA + '34'], [200, look.halo + '48'], [60, '#ffffff55'], [16, '#ffffffbb']]) {
     const gr = g.createRadialGradient(sx, sy, 0, sx, sy, rad);
     gr.addColorStop(0, col);
     gr.addColorStop(1, col.slice(0, 7) + '00');

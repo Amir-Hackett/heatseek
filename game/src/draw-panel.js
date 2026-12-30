@@ -75,8 +75,8 @@ export function drawPanel(ctx, run, clock) {
   const w = run.wraith;
   if (w && (w.state === 'warn' || w.state === 'lock') && !run.over) {
     const on = Math.floor(clock * 6) % 2 === 0;
-    drawText(ctx, w.state === 'lock' ? 'WRAITH LOCKED ON' : 'WRAITH INCOMING', W / 2, 94, 4, on ? INK.W : INK.R, 'center', { glow: 0.8, bold: true, shadow: '#5a0010' });
-    drawText(ctx, '↓ VENT TO BREAK THE LOCK', W / 2, 126, 3, INK.Y, 'center', { glow: 0.6, shadow: '#000000' });
+    drawText(ctx, w.state === 'lock' ? 'WRAITH LOCKED ON' : 'WRAITH INCOMING', W / 2, 90, 4, on ? INK.W : INK.R, 'center', { glow: 0.5, bold: true, outline: '#2a0008' });
+    drawText(ctx, '↓ VENT TO BREAK THE LOCK', W / 2, 136, 3, INK.Y, 'center', { glow: 0.2, bold: true, outline: '#05010a' });
   } else if (w && w.state === 'retreat' && w.t < 1.2 && !run.over) {
     drawText(ctx, 'LOCK BROKEN', W / 2, 94, 4, INK.C, 'center', { glow: 0.7, bold: true });
   }

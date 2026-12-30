@@ -32,10 +32,6 @@ export function toggleMute() {
   return muted;
 }
 
-export function isMuted() {
-  return muted;
-}
-
 function tone(type, f0, f1, dur, vol, delay = 0) {
   const t = ac.currentTime + delay;
   const o = ac.createOscillator();
@@ -100,6 +96,13 @@ export function playSfx(name, heat = 0) {
     case 'survived': [523, 659, 784, 1046, 1318].forEach((f, i) => tone('square', f, f, 0.16, 0.07, i * 0.09)); break;
     case 'downed': hiss(1000, 40, 1.0, 0.3, 0.4); [392, 330, 262, 196].forEach((f, i) => tone('square', f, f * 0.94, 0.22, 0.06, 0.1 + i * 0.16)); break;
     case 'start': tone('square', 262, 1046, 0.22, 0.07); break;
+    // The Wraith: a falling two-tone siren as it comes, a rising whine as its eyes lock, a roar as it strikes.
+    case 'siren': for (let i = 0; i < 3; i++) { tone('sawtooth', 880, 440, 0.22, 0.07, i * 0.3); tone('sawtooth', 660, 330, 0.12, 0.05, i * 0.3 + 0.15); } break;
+    case 'lock': tone('square', 300, 2400, 0.9, 0.06); tone('sawtooth', 150, 1200, 0.9, 0.04); break;
+    case 'strike': hiss(200, 3000, 0.5, 0.3, 1.2); tone('sawtooth', 110, 55, 0.5, 0.2); break;
+    case 'unlock': tone('triangle', 1200, 300, 0.3, 0.08); break;
+    case 'clang': tone('square', 1900, 1700, 0.04, 0.035); break;
+    case 'wraithDown': hiss(900, 50, 1.2, 0.35, 0.5); [196, 262, 392, 523].forEach((f, i) => tone('square', f, f * 2, 0.2, 0.07, i * 0.08)); break;
     default: break;
   }
 }

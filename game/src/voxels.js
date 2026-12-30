@@ -1,6 +1,39 @@
 // Voxels: every ship is a model of small cubes. Pure (no DOM): the models, the camera, and the hit cells of exactly
 // what the renderer draws, so a gap in the drawn hull is a gap in the hit test.
 
+/** The hit frame of a model at a tilt step, in play scale: exactly the silhouette the renderer draws. */
+export function hitFrame(kind, step = 0) {
+  const k = `${kind}${step}`;
+  let f = frames.get(k);
+  if (!f) {
+    f = silhouette(visibleFaces(MODELS[kind], poseFor(kind, step), SCALE[kind]), GRID);
+    f.kind = kind;
+    f.step = step;
+    frames.set(k, f);
+  }
+  return f;
+}
+
+/** The frame an alien shows now: its kind, turned by its tilt. */
+export function alienFrame(e) {
+  return hitFrame(e.kind, e.turn ?? 0);
+}
+
+/** A tilt step (-3..3) as a pose: divers turn toward where they fly and bank into it; the fighter banks only; the
+ *  Wraith, heavy, leans and holds its face toward the camera. */
+export function poseFor(kind, step) {
+  if (kind === 'fighter') return { roll: step * 0.22 };
+  if (kind === 'wraith') return { yaw: step * 0.1, roll: step * 0.12, pitch: -0.4 };
+  return { yaw: step * 0.2, roll: step * 0.3 };
+}
+
+/** Pixels per cube in play, per model: the fighter about 90 px wide, each alien about 80, the Wraith about 290. */
+export const SCALE = { fighter: 4, wraith: 6, stalker: 3.6, husk: 4.8, lancer: 5 };
+
+/** The hit grid, in px: hits are tested on the drawn silhouette at this resolution. */
+export const GRID = 2;
+const frames = new Map();
+
 /** The camera looks down at the playfield, tilted forward by this angle, so cube tops and fronts both show. */
 export const TILT = 0.66;
 const CT = Math.cos(TILT);
@@ -209,12 +242,15 @@ function wraithEye(ax, z) {
 function wraithHead(x, y, z) {
   const ax = A(x);
   if (y >= -16 && y <= -8 && ax <= 7 && z >= -1 && z <= 4 - (ax > 5 ? 1 : 0)) {
-    if (y === -16 && wraithEye(ax, z)) return 'E';
+    // The pupil: one white-hot cube at the inner, lower end of each slit, where the eyes converge on the fighter.
+    if (y === -16 && wraithEye(ax, z)) return ax === 2 ? 'P' : 'E';
     if (y === -16 && z === 4) return 'v';
     if (y === -16 && z >= -1 && z <= 0 && ax <= 5) return 'x';
     return 'k';
   }
   if (y === -17 && z === 4 && ax <= 6) return 'k';
+  // A dark brow ridge standing out over each slit, angled down to the middle: the scowl.
+  if (y === -17 && ax >= 1 && ax <= 7 && z === 2 + Math.floor((Math.max(2, ax) - 2) / 2)) return 'x';
   if (y === -17 && z === -1 && ax <= 5 && ax % 2 === 1) return 't';
   if (y >= -15 && y <= -12 && z >= -3 && z <= -2 && ax <= 4) return y === -15 ? 'T' : 'x';
   if (y >= -20 && y <= -11 && z === -4 && ax <= 5 - (y < -18 ? 1 : 0)) return 'k';
@@ -295,33 +331,3 @@ export const LANCER = voxelModel([7, 8, 2], (x, y, z) => {
 
 export const MODELS = { fighter: FIGHTER, wraith: WRAITH, stalker: STALKER, husk: HUSK, lancer: LANCER };
 
-/** Pixels per cube in play, per model: the fighter about 90 px wide, each alien about 80, the Wraith about 240. */
-export const SCALE = { fighter: 4, wraith: 5, stalker: 3.6, husk: 4.8, lancer: 5 };
-
-/** The hit grid, in px: hits are tested on the drawn silhouette at this resolution. */
-export const GRID = 2;
-
-/** A tilt step (-3..3) as a pose: divers turn toward where they fly and bank into it; the fighter banks only; the
- *  Wraith, heavy, only leans. */
-export function poseFor(kind, step) {
-  if (kind === 'fighter') return { roll: step * 0.22 };
-  if (kind === 'wraith') return { yaw: step * 0.1, roll: step * 0.12, pitch: -0.4 };
-  return { yaw: step * 0.2, roll: step * 0.3 };
-}
-
-const frames = new Map();
-/** The hit frame of a model at a tilt step, in play scale: exactly the silhouette the renderer draws. */
-export function hitFrame(kind, step = 0) {
-  const k = `${kind}${step}`;
-  let f = frames.get(k);
-  if (!f) {
-    f = silhouette(visibleFaces(MODELS[kind], poseFor(kind, step), SCALE[kind]), GRID);
-    f.kind = kind;
-    f.step = step;
-    frames.set(k, f);
-  }
-  return f;
-}
-
-/** The frame an alien shows now: its kind, turned by its tilt. */
-export const alienFrame = (e) => hitFrame(e.kind, e.turn ?? 0);

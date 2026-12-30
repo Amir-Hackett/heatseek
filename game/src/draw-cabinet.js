@@ -1,6 +1,6 @@
 // The cabinet screens: the title (one frightening moment of the rule) and the game over (the story of the run).
 import { W, H, HOOK, ZONES, MAX_HEAT, RUN_SECONDS, heatMultiplier } from './rules.js';
-import { INK } from './pixels.js';
+import { INK, textRows } from './pixels.js';
 import { MODELS, blownApart, modelOf, poseMatrix, turn, project } from './voxels.js';
 import { rankFor } from './heat-score.js';
 import { drawText, textWidth, bloom } from './draw-pixels.js';
@@ -8,14 +8,19 @@ import { renderModel, drawArt, playArt, fighterPalette, wraithPalette, burntPale
 import { num } from './draw-panel.js';
 
 /** One solid bar-shaped prompt: dark pixel type on magenta, pulsing. */
-export function promptBar(ctx, text, cx, cy, w, clock, cell = 4) {
-  const pulse = 0.82 + 0.18 * Math.sin(clock * 6);
-  bloom(ctx, cx, cy, w * 0.6, INK.M, 0.25 * pulse);
-  ctx.globalAlpha = pulse;
+export function promptBar(ctx, text, cx, cy, clock, cell = 4) {
+  // The box fits the text with a margin of three cells; a thick white border, solid magenta, dark heavy letters.
+  const w = Math.round((textRows(text, 2)[0].length + 1) * cell + 6 * cell + 12), h = Math.round(7 * cell + 4 * cell + 12);
+  const x = Math.round(cx - w / 2), y = Math.round(cy - h / 2);
+  const pulse = 0.5 + 0.5 * Math.sin(clock * 6);
+  bloom(ctx, cx, cy, w * 0.6, INK.M, 0.2 + 0.15 * pulse);
+  ctx.fillStyle = '#05010a';
+  ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+  ctx.fillStyle = pulse > 0.15 ? '#ffffff' : '#ffd0f4';
+  ctx.fillRect(x, y, w, h);
   ctx.fillStyle = INK.M;
-  ctx.fillRect(Math.round(cx - w / 2), cy - 24, w, 48);
-  ctx.globalAlpha = 1;
-  drawText(ctx, text, cx, cy, cell, '#0b0b1e', 'center', { glow: 0 });
+  ctx.fillRect(x + 6, y + 6, w - 12, h - 12);
+  drawText(ctx, text, cx, cy, cell, '#12021a', 'center', { glow: 0, bold: true });
 }
 
 // Close-ups for the title and the game over: rendered once, large, with their own lights.
@@ -34,8 +39,8 @@ const HOT_METAL = ['#ffffff', '#ffffff', '#ffe8c0', '#ffc070', '#ff9a3a', '#ff6a
  * one line, one prompt, and a strip of true totals.
  */
 export function drawTitle(ctx, demo, clock) {
-  // The ranks behind, turned toward the heat, eyes white.
-  const ranks = [[118, 214, 'stalker', -2], [232, 186, 'husk', -2], [96, 340, 'stalker', -3], [842, 300, 'stalker', 3], [872, 418, 'lancer', 3], [770, 196, 'husk', 2]];
+  // A few of the ranks behind, every one turned toward the heat, eyes white.
+  const ranks = [[96, 300, 'stalker', 3], [214, 380, 'husk', 3], [900, 470, 'lancer', -3]];
   ranks.forEach(([x, y, kind, step], i) => {
     const sway = Math.sin(clock * 1.4 + i) * 4;
     drawArt(ctx, playArt(kind, step, 'L'), x, y + sway, { alpha: 0.95 });
@@ -44,7 +49,8 @@ export function drawTitle(ctx, demo, clock) {
   // one model in one pose, so they meet exactly. The fighter's white-hot light falls on its face and inner claws.
   const [back, near] = closeUp('wraith', () => {
     const pal = wraithPalette(true);
-    pal.lights = [{ p: [-4, -42, -8], c: [255, 235, 190], k: 2.2, r: 20 }];
+    // The fighter's white heat on the face and inner claws, and the throat's fire on the teeth and inside of the jaw.
+    pal.lights = [{ p: [-4, -42, -8], c: [255, 225, 170], k: 1.5, r: 20 }, { p: [0, -19, -2], c: [255, 150, 60], k: 1.1, r: 5 }];
     const cells = MODELS.wraith.cells;
     return [renderModel(modelOf(cells.filter((c) => !nearClaw(c))), pal, TITLE_POSE, TITLE_S), renderModel(modelOf(cells.filter(nearClaw)), pal, TITLE_POSE, TITLE_S)];
   });
@@ -52,14 +58,15 @@ export function drawTitle(ctx, demo, clock) {
   const at = (p) => project(turn(R, p), TITLE_S);
   const creep = Math.sin(clock * 1.3) * 5;
   const head = at([0, -17, 1]);
-  const ox = 540 - head[0], oy = 262 - head[1] + creep;
+  const ox = 660 - head[0], oy = 236 - head[1] + creep;
   const bob = Math.sin(clock * 2) * 4;
-  const fx = 470, fy = 440 + bob;
+  const fx = 600, fy = 418 + bob;
 
   drawArt(ctx, back, ox, oy);
+  // A small, tight glow round each eye: the slit and its pupil keep their shape.
   for (const side of [-1, 1]) {
     const [ex, ey] = at([side * 4, -16.5, 2]);
-    bloom(ctx, ox + ex, oy + ey, 34 + 6 * Math.sin(clock * 9), '#ffffff', 0.7);
+    bloom(ctx, ox + ex, oy + ey, 22 + 3 * Math.sin(clock * 9), '#ff8a20', 0.45);
   }
   // Its heat lights the space around it, and its trail burns behind.
   bloom(ctx, fx, fy, 240, '#ff6a1a', 0.32);
@@ -73,27 +80,25 @@ export function drawTitle(ctx, demo, clock) {
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
-  const fighter = closeUp('fighter', () => renderModel(MODELS.fighter, fighterPalette(7), { yaw: 0.25, roll: -0.4 }, 8));
+  const fighter = closeUp('fighter', () => renderModel(MODELS.fighter, fighterPalette(7), { yaw: 0.25, roll: -0.4 }, 9.5));
   drawArt(ctx, fighter, fx, fy, { glow: 0.5 + 0.1 * Math.sin(clock * 12) });
   drawArt(ctx, near, ox, oy);
 
-  drawText(ctx, 'HEATSEEK', W / 2 - 6, 58, 10, INK.W, 'center', { slant: 0.3, bold: true, rows: HOT_METAL, shadow: '#8a0a3a', glow: 0.6 });
-  // The rule, heavy, on two lines, on a plain dark band: nothing glows behind it.
+  // The name and the rule stacked at the top left, heavy letters in a dark outline; the Wraith has the right.
+  drawText(ctx, 'HEATSEEK', 28, 58, 8, INK.W, 'left', { slant: 0.3, bold: true, rows: HOT_METAL, shadow: '#8a0a3a', outline: '#12020c', glow: 0.5 });
   const [a, b] = HOOK.toUpperCase().split('. ');
-  ctx.globalAlpha = 0.72;
-  ctx.fillStyle = '#05010a';
-  ctx.fillRect(0, 108, W, 72);
-  ctx.globalAlpha = 1;
-  drawText(ctx, `${a}.`, W / 2, 126, 3, INK.W, 'center', { bold: true, glow: 0, shadow: '#000000' });
-  drawText(ctx, b, W / 2, 160, 3, INK.Y, 'center', { bold: true, glow: 0, shadow: '#000000' });
+  const [b1, b2] = b.split(', ');
+  drawText(ctx, `${a}.`, 32, 132, 3.5, INK.W, 'left', { bold: true, glow: 0, outline: '#05010a' });
+  drawText(ctx, `${b1},`, 32, 170, 3.5, INK.Y, 'left', { bold: true, glow: 0, outline: '#05010a' });
+  drawText(ctx, b2, 32, 208, 3.5, INK.Y, 'left', { bold: true, glow: 0, outline: '#05010a' });
 
-  promptBar(ctx, 'PRESS ← → TO START', 762, 530, 340, clock, 3.5);
-  drawText(ctx, `${RUN_SECONDS} SECONDS · ↓ VENTS HEAT`, 24, H - 24, 2.5, INK.W, 'left', { bold: true, glow: 0, shadow: '#000000' });
+  promptBar(ctx, 'PRESS ← → TO START', 252, 520, clock, 3.5);
+  drawText(ctx, `${RUN_SECONDS} SECONDS · ↓ VENTS HEAT`, 32, H - 22, 2.5, INK.W, 'left', { bold: true, glow: 0, outline: '#05010a' });
 }
 
 // The title's pose for the Wraith: tilted toward the viewer so its face is seen, not its back.
 const TITLE_POSE = { pitch: -0.32, yaw: -0.16, roll: 0.06 };
-const TITLE_S = 13;
+const TITLE_S = 17;
 const nearClaw = (c) => c[0] < -9 && c[1] < -4;
 
 /**
@@ -124,11 +129,13 @@ export function drawGameOver(ctx, run, clock) {
     ctx.globalCompositeOperation = 'source-over';
     drawArt(ctx, closeUp('clear', () => renderModel(MODELS.fighter, fighterPalette(7), { pitch: 0.25 }, 7)), 250, 320 + bob);
   } else {
-    const burnt = closeUp('burnt', () => renderModel(blownApart(MODELS.fighter, seized ? 1.2 : 4), burntPalette(), { yaw: 0.5, roll: 0.7 }, 6.5));
+    // Held in the claws the wreck is still whole enough to know; blown up, it is flying apart.
+    const burnt = closeUp(seized ? 'burnt-held' : 'burnt', () => renderModel(blownApart(MODELS.fighter, seized ? 0.5 : 4), burntPalette(), seized ? { yaw: 0.3, roll: 0.35 } : { yaw: 0.5, roll: 0.7 }, seized ? 7 : 6.5));
     if (seized) {
       const wraith = closeUp('seizer', () => {
         const pal = wraithPalette(true);
-        pal.lights = [{ p: [0, -34, -8], c: [255, 150, 60], k: 1.8, r: 20 }];
+        // The burning wreck lights its face and claws from below, and a cold light picks out the rest.
+        pal.lights = [{ p: [0, -34, -8], c: [255, 170, 80], k: 2.4, r: 22 }, { p: [0, -10, 30], c: [170, 220, 255], k: 1.4, r: 40 }];
         return renderModel(MODELS.wraith, pal, { pitch: -0.45 }, 7.5);
       });
       // The wreck held between the claw tips, still glowing, lighting the jaw above it.
@@ -162,5 +169,5 @@ export function drawGameOver(ctx, run, clock) {
   drawText(ctx, next, x, 378, 3, INK.W, 'center', { glow: 0.3 });
   drawText(ctx, `${run.newBest ? 'NEW BEST' : 'BEST'} ${num(run.best)}`, x, 418, 3, run.newBest ? INK.Y : INK.C, 'center', { glow: 0.4 });
 
-  if (run.overT > 0.9) promptBar(ctx, '← → FLY AGAIN', x, 500, 380, clock);
+  if (run.overT > 0.9) promptBar(ctx, '← → FLY AGAIN', x, 500, clock);
 }

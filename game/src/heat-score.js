@@ -1,5 +1,5 @@
 // Scoring: every point says what earned it. Heat multiplies everything; venting cashes the heat in.
-import { HUNTERS, WRAITH, ZONES, CLOSE_CALL_PX, SURVIVOR_BONUS, W, heatMultiplier } from './rules.js';
+import { HUNTERS, WRAITH, ZONES, SURVIVOR_BONUS, W, heatMultiplier } from './rules.js';
 
 /** Points for downing an alien: its worth times the heat multiplier (times two in Blackout), double for divers. */
 export function scoreHunter(run, e) {
@@ -65,8 +65,6 @@ export function popup(run, text, x, y, tone, size = 3) {
   run.popups.push({ text, x, y, t: 0, tone, size });
   if (run.popups.length > 7) run.popups.shift();
 }
-
-export const CLOSE_CALL = CLOSE_CALL_PX;
 
 /** The class a run earns, by score: a letter grade and 1 to 5 bars. */
 export function rankFor(score) {

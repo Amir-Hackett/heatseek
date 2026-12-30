@@ -88,11 +88,11 @@ export function drawSprite(ctx, frame, x, y, o = {}) {
 export function drawText(ctx, text, x, y, cell, colour, align = 'left', o = {}) {
   const slant = o.slant ?? 0;
   const bold = o.bold ? 1 : 0;
-  const key = `t${text}|${cell}|${colour}|${slant}|${bold}|${o.rows ? o.rows.join() : ''}|${o.shadow ?? ''}`;
+  const key = `t${text}|${cell}|${colour}|${slant}|${bold}|${o.rows ? o.rows.join() : ''}|${o.shadow ?? ''}|${o.outline ?? ''}`;
   const art = remember(key, () => {
     const rows = textRows(text, 1 + bold);
     const lean = 6 * slant;
-    const cols = Math.ceil(rows[0].length + bold + lean + (o.shadow ? 1 : 0));
+    const cols = Math.ceil(rows[0].length + bold + lean + (o.shadow || o.outline ? 1 : 0));
     const w = cols * cell;
     const h = (7 + (o.shadow ? 1 : 0)) * cell;
     const pad = Math.ceil(Math.max(8, cell * 2.5));
@@ -109,6 +109,8 @@ export function drawText(ctx, text, x, y, cell, colour, align = 'left', o = {}) 
         }
       });
     };
+    // A dark outline one cell thick all round: the letters read on any sky without a band behind them.
+    if (o.outline) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1], [2, 2]]) paint(dx, dy, o.outline);
     if (o.shadow) paint(1, 1, o.shadow);
     paint(0, 0);
     return { crisp, bloom: blurred(crisp, Math.max(3, cell * 1.2)), pad, w, h, bodyW: (rows[0].length + bold + lean) * cell };
@@ -176,9 +178,10 @@ export function drawShip(ctx, x, y, o = {}) {
   bloom(ctx, x, y + 40, 22 * flick, heat ? '#ff8a20' : '#3a8aff', 0.6 * alpha);
   if (heat > 0) {
     const pulse = 0.85 + 0.15 * Math.sin(t * (6 + heat));
-    bloom(ctx, x, y, (70 + heat * 16) * pulse, heat >= 6 ? '#ffc060' : '#ff5a10', (0.16 + heat * 0.045) * alpha);
+    // An orange halo round the hull, kept wide and thin so the cubes show through it.
+    bloom(ctx, x, y, (80 + heat * 18) * pulse, '#ff6a10', (0.12 + heat * 0.03) * alpha);
   }
-  drawArt(ctx, playArt('fighter', o.bank ?? 0, heatLook(heat)), x, y, { alpha, glow: 0.9 });
+  drawArt(ctx, playArt('fighter', o.bank ?? 0, heatLook(heat)), x, y, { alpha, glow: 0.55 });
 }
 
 /** An alien as a lit voxel model in its current tilt, eyes white when locked on; flashes white when hit. */

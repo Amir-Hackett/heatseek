@@ -92,9 +92,10 @@ export function drawRunScene(ctx, run, o = {}) {
     if (ship.heat > 0 && !run.over) {
       const side = ship.x > W - 170 ? -1 : 1;
       const hot = ship.heat >= 5;
-      const x = ship.x + side * 62;
-      drawText(ctx, `x${ship.heat + 1}`, x, SHIP.y - 4, 4, hot ? INK.Y : INK.M, side > 0 ? 'left' : 'right', { glow: 0.7 });
-      if (hot) drawText(ctx, 'HUNTED', x, SHIP.y + 26, 2, INK.Y, side > 0 ? 'left' : 'right', { glow: 0.5 });
+      // Clear of the hull and its glow, in a dark outline.
+      const x = ship.x + side * 92;
+      drawText(ctx, `x${ship.heat + 1}`, x, SHIP.y - 6, 4, hot ? INK.Y : INK.M, side > 0 ? 'left' : 'right', { glow: 0, bold: true, outline: '#05010a' });
+      if (hot) drawText(ctx, 'HUNTED', x, SHIP.y + 28, 2.5, INK.Y, side > 0 ? 'left' : 'right', { glow: 0, bold: true, outline: '#05010a' });
     }
   }
 
