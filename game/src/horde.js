@@ -151,7 +151,7 @@ function returnToRank(e) {
 /** Spit a plasma spark: straight down, or aimed at the fighter (more often the hotter it runs). */
 export function fireSpark(run, e, aimed) {
   const pace = ZONES[run.zone].pace;
-  const speed = 175 * pace;
+  const speed = 195 * pace;
   let vx = (run.rng.next() - 0.5) * 60;
   let vy = speed;
   if (aimed) {
@@ -170,9 +170,11 @@ export function fireSpark(run, e, aimed) {
 export function fireDrip(run, e) {
   const vy = 150 * ZONES[run.zone].pace;
   let vx = 0;
-  if (run.rng.next() < 0.2 + 0.08 * run.ship.heat) {
+  // Aimed more often the hotter the fighter runs, and always in Blackout, where standing still is never safe.
+  if (run.rng.next() < 0.2 + 0.08 * run.ship.heat || run.zone === 3) {
     const time = Math.max(0.5, (SHIP.y - e.y) / vy);
-    vx = Math.max(-0.6 * vy, Math.min(0.6 * vy, (run.ship.x - e.x) / time));
+    const slant = (run.zone === 3 ? 1.3 : 0.6) * vy;
+    vx = Math.max(-slant, Math.min(slant, (run.ship.x - e.x) / time));
   }
   run.hazards.push({ kind: 'drip', x: e.x, y: e.y + 22, vx, vy, r: DRIP_R, near: false, t: 0, phase: run.rng.next() * 6 });
   run.events.push('drip');

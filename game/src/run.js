@@ -15,9 +15,9 @@ export function newRun(seed, best = 0, attract = false) {
     seed, rng: makeRng(seed), t: 0, attract, zone: 0, zoneT: 0, wave: 0, nextId: 1,
     ship: newShip(), hearts: HEARTS, score: 0, best, newBest: false,
     shots: [], enemies: [], hazards: [], drops: [], popups: [], particles: [],
-    // A gentle opening: the first fire comes at 2.6 s, the first dive not before HORDE.calm, and two heat cells fall
+    // A gentle opening: the first fire comes at 1.4 s, the first dive not before HORDE.calm, and two heat cells fall
     // to teach the heat before anything is aimed at the fighter.
-    sparkClock: 2.6, diveClock: HORDE.calm, waveClock: 0, refillClock: HORDE.refill, lessons: 0, shake: 0, flash: 0,
+    sparkClock: 1.4, diveClock: HORDE.calm, waveClock: 0, refillClock: HORDE.refill, lessons: 0, shake: 0, flash: 0,
     hordeX: W / 2, hordeSink: 0,
     wraith: null, wraithCd: WRAITH.firstAt, wraithMet: false, blackoutWraith: false,
     over: false, overT: 0, reason: '', cause: '', events: [], ventWas: false,

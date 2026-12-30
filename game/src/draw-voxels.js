@@ -234,7 +234,7 @@ export function burntPalette() {
 /** The Wraith: gunmetal and violet, its eyes red while it hunts and white-hot when the lock is made. */
 export function wraithPalette(locked, warm = null) {
   return {
-    k: { c: [44, 42, 60], s: 0.8 },
+    k: { c: [70, 72, 104], s: 0.9 },
     x: { c: [14, 10, 20], s: 0.3 },
     v: { c: [110, 36, 190], s: 0.5 },
     w: { c: [86, 88, 112], s: 1 },
@@ -249,6 +249,7 @@ export function wraithPalette(locked, warm = null) {
     // A cold cyan rim: a colour none of the skies use, so its outline holds against any sector.
     rim: [60, 255, 230],
     outline: 0.9,
+    outlineW: 2,
     warm,
   };
 }
@@ -257,7 +258,7 @@ export function wraithPalette(locked, warm = null) {
 export function alienPalette(kind, locked, warm = null) {
   const eye = locked ? { c: [255, 250, 240], e: 1 } : null;
   // Bright bodies and a clean bright outline all round, so each alien reads as one shape on the dark play sky.
-  if (kind === 'stalker') return { r: { c: [255, 70, 80], s: 0.5 }, q: { c: [190, 36, 70], s: 0.4 }, E: eye ?? { c: [255, 220, 40], e: 1 }, rim: [255, 200, 120], outline: 0.85, warm };
+  if (kind === 'stalker') return { r: { c: [255, 64, 72], s: 0.95 }, q: { c: [255, 70, 170], e: 0.65 }, E: eye ?? { c: [255, 220, 40], e: 1 }, rim: [255, 200, 120], outline: 0.85, warm };
   if (kind === 'husk') return { G: { c: [70, 200, 100], s: 0.7 }, l: { c: [150, 255, 130], e: 0.5 }, p: { c: [255, 40, 200], e: 0.9 }, E: eye ?? { c: [255, 180, 240], e: 1 }, rim: [190, 255, 220], outline: 0.85, warm };
   return { w: { c: [235, 235, 250], s: 0.9 }, u: { c: [170, 100, 255], s: 0.5 }, E: eye ?? { c: [255, 30, 50], e: 1 }, c: { c: [40, 230, 255], e: 1 }, rim: [220, 180, 255], outline: 0.85, warm };
 }

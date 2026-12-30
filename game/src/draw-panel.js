@@ -25,20 +25,24 @@ export function drawPanel(ctx, run, clock) {
 
   const heat = run.ship.heat;
   const hot = heat >= 5;
+  // Each value has its short label in front of it, in cyan, large enough to read at a third of the size.
   const y = 32;
-  drawText(ctx, num(run.score), 28, y, 5, INK.W, 'left', { glow: 0.45 });
-  const hx = Math.max(230, 28 + textWidth(num(run.score), 5) + 30);
-  drawText(ctx, `x${heatMultiplier(heat)}`, hx, y, 5, hot ? INK.Y : heat ? INK.M : INK.W, 'left', { glow: hot ? 0.9 : 0.45 });
+  const label = (text, x) => { drawText(ctx, text, x, y, 3, INK.C, 'left', { glow: 0.3 }); return x + textWidth(text, 3) + 12; };
+  const sx = label('SCORE', 24);
+  drawText(ctx, num(run.score), sx, y, 4.5, INK.W, 'left', { glow: 0.45 });
+  const hx = label('HEAT', Math.max(320, sx + textWidth(num(run.score), 4.5) + 30));
+  drawText(ctx, `x${heatMultiplier(heat)}`, hx, y, 4.5, hot ? INK.Y : heat ? INK.M : INK.W, 'left', { glow: hot ? 0.9 : 0.45 });
   for (let i = 0; i < MAX_HEAT; i++) {
     ctx.fillStyle = i < heat ? (i >= 4 ? INK.Y : INK.M) : '#1c1c3a';
-    ctx.fillRect(hx + 76 + i * 11, y - 13, 8, 26);
+    ctx.fillRect(hx + 70 + i * 10, y - 12, 7, 24);
   }
 
   const left = secondsLeft(run);
   const last = left <= 10;
   const blink = last && Math.floor(clock * 4) % 2 === 0;
-  drawText(ctx, String(Math.ceil(left)).padStart(2, '0'), 600, y, 6, last ? INK.M : INK.W, 'center', { alpha: blink ? 0.45 : 1, glow: last ? 0.9 : 0.45 });
-  drawText(ctx, ZONES[run.zone].short, W - 28, y, 3.5, run.zone === 3 ? INK.M : INK.C, 'right', { glow: 0.4 });
+  const tx = label('TIME', 610);
+  drawText(ctx, String(Math.ceil(left)).padStart(2, '0'), tx, y, 5, last ? INK.M : INK.W, 'left', { alpha: blink ? 0.45 : 1, glow: last ? 0.9 : 0.45 });
+  drawText(ctx, ZONES[run.zone].short, W - 24, y, 3, run.zone === 3 ? INK.M : INK.C, 'right', { glow: 0.4 });
 
   // Bottom left, on a dark plate so fire falling past never blurs it: shields as copies of the fighter, and the vent.
   const ready = run.ship.ventCd <= 0;

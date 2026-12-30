@@ -64,6 +64,9 @@ export function scoreSurvivor(run) {
 export function popup(run, text, x, y, tone, size = 3) {
   // size is the pixel-font cell. Keep clear of the HUD bands and edges, and well above the fighter's row (never over
   // the fighter or the fire about to reach it); step under any young popup it would overlap. At most two at a time.
+  // Never over the Wraith's face: beside it, on the side with more room.
+  const w = run.wraith;
+  if (w && w.state !== 'retreat' && Math.abs(x - w.x) < 240) x = w.x < W / 2 ? w.x + 300 : w.x - 300;
   x = Math.max(150, Math.min(W - 150, x));
   y = Math.max(150, Math.min(330, y));
   for (const p of run.popups) {
