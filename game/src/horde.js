@@ -63,15 +63,20 @@ export function moveHorde(run, dt) {
     } else if (e.state === 'dive') {
       diveStep(run, e, dt, pace, slot);
     }
-    tilt(e, dt);
+    tilt(e, dt, run.ship);
   }
 }
 
+/** The hunters lock on: divers, and the whole horde once the fighter runs at x6 or hotter. Their eyes go white. */
+export function lockedOn(run, e) {
+  return e.state === 'dive' || run.ship.heat >= 5;
+}
+
 /**
- * Divers bank into their swoop: the tilt follows the direction of travel in 12° steps (one pre-turned sprite frame
- * each, up to 36°, past which the wings stop reading), easing one step at a time. Aliens holding rank fly level.
+ * Divers bank into their swoop: the turn follows the direction of travel in steps (one pre-rendered pose each, up
+ * to 3), easing one step at a time. Aliens holding rank turn toward the fighter as it runs hot.
  */
-function tilt(e, dt) {
+function tilt(e, dt, ship) {
   const vx = (e.x - e.lx) / dt;
   const vy = (e.y - e.ly) / dt;
   e.lx = e.x;
@@ -80,6 +85,8 @@ function tilt(e, dt) {
   if (e.state === 'dive' && Math.hypot(vx, vy) > 40) {
     const deg = (Math.atan2(vx, Math.abs(vy)) * 180) / Math.PI;
     want = Math.max(-3, Math.min(3, Math.round(deg / 12)));
+  } else if (e.state === 'hold' && ship.heat >= 3) {
+    want = Math.max(-2, Math.min(2, Math.round(((ship.x - e.x) / 260) * Math.min(1, ship.heat / 6))));
   }
   e.turnT -= dt;
   if (want !== e.turn && e.turnT <= 0) { e.turn += Math.sign(want - e.turn); e.turnT = 0.06; }

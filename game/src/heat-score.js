@@ -1,5 +1,5 @@
 // Scoring: every point says what earned it. Heat multiplies everything; venting cashes the heat in.
-import { HUNTERS, ZONES, CLOSE_CALL_PX, SURVIVOR_BONUS, W, heatMultiplier } from './rules.js';
+import { HUNTERS, WRAITH, ZONES, CLOSE_CALL_PX, SURVIVOR_BONUS, W, heatMultiplier } from './rules.js';
 
 /** Points for downing an alien: its worth times the heat multiplier (times two in Blackout), double for divers. */
 export function scoreHunter(run, e) {
@@ -10,6 +10,15 @@ export function scoreHunter(run, e) {
   run.stats.kills++;
   const tag = diving > 1 ? 'DIVER' : HUNTERS[e.kind].name;
   popup(run, `+${pts} ${tag} x${mult * diving}`, e.x, e.y - 10, 'hunter', pts >= 1000 ? 4 : 3);
+  return pts;
+}
+
+/** Points for shooting down the Wraith: its bounty times the heat multiplier (times two in Blackout). */
+export function scoreWraith(run, w) {
+  const mult = heatMultiplier(run.ship.heat) * ZONES[run.zone].scoreX;
+  const pts = WRAITH.points * mult;
+  run.score += pts;
+  popup(run, `+${pts} WRAITH DOWN x${mult}`, w.x, w.y, 'bank', 4);
   return pts;
 }
 
@@ -70,5 +79,6 @@ export function rankFor(score) {
   ];
   let best = ranks[0];
   for (const r of ranks) if (score >= r[0]) best = r;
-  return { title: best[1], stars: best[2] };
+  const next = ranks.find((r) => r[0] > score);
+  return { title: best[1], stars: best[2], next: next ? { title: next[1], at: next[0] } : null };
 }

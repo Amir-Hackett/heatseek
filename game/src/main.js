@@ -6,6 +6,7 @@ import { drawRunScene, drawSpace } from './draw-scene.js';
 import { drawPanel } from './draw-panel.js';
 import { drawTitle, drawGameOver } from './draw-cabinet.js';
 import { prepareShot } from './shots.js';
+import { prewarm, QUALITY } from './draw-voxels.js';
 import { unlockSound, playSfx, toggleMute } from './sfx.js';
 import { startMusic, musicFollows } from './music.js';
 
@@ -87,27 +88,44 @@ function tick() {
 function render() {
   ctx.clearRect(0, 0, W, H);
   if (app.mode === 'title') {
-    // The title stands on clean black starfield: its own rank of aliens shows the formation in one place.
+    // The title stands in the first sector's nebula, under its burning star.
     drawSpace(ctx, app.clock);
     drawTitle(ctx, app.demo, app.clock);
   } else {
-    drawRunScene(ctx, app.run, { clock: app.clock });
-    drawPanel(ctx, app.run, app.clock);
+    // At game over the story picture shows the fighter, so the frozen scene behind it leaves it out, and the panel.
+    const over = app.mode === 'over';
+    drawRunScene(ctx, app.run, { clock: app.clock, hideShip: over });
+    if (!over) drawPanel(ctx, app.run, app.clock);
     if (app.mode === 'over') drawGameOver(ctx, app.run, app.clock);
   }
 }
 
+// Frame timing: the time to step and draw each frame, averaged. If a machine cannot draw a frame in 11 ms over
+// two seconds of play, the lighter setting (no soft shadows) switches on by itself.
+const perf = { avg: 0, frames: 0, low: QUALITY };
+window.__perf = perf;
+let warm = false;
 let acc = 0;
 function frame(ts) {
   const dt = lastTick ? Math.min(0.1, (ts - lastTick) / 1000) : 0;
   lastTick = ts;
+  const t0 = performance.now();
   acc += dt;
   while (acc >= STEP) { tick(); acc -= STEP; }
   render();
+  const took = performance.now() - t0;
+  // Play frames are rendered ahead, a few milliseconds a frame, while the title is up.
+  if (!warm) warm = prewarm(app.mode === 'title' ? 8 : 3);
+  else if (app.mode === 'play') {
+    perf.frames++;
+    perf.avg += (took - perf.avg) * 0.02;
+    if (perf.frames > 120 && perf.avg > 11) QUALITY.low = true;
+  }
   requestAnimationFrame(frame);
 }
 
 if (prepareShot(app, params)) {
+  prewarm(Infinity);
   render();
   window.__shotReady = true;
 } else {

@@ -20,6 +20,12 @@ export const HUNTERS = {
   lancer: { name: 'LANCER', points: 300, hp: 3, r: 39, drops: 1 },
 };
 
+// The Wraith: the hunter that heat calls in. At heat x6 or more (and once in Blackout, whatever the heat) it warns,
+// locks on, and strikes in a dive that bends toward the fighter. Venting before the strike breaks the lock.
+export const WRAITH = {
+  name: 'WRAITH', heat: 5, warn: 1.5, lock: 1.1, hp: 14, points: 2000, speed: 520, steer: 1.7, cooldown: 7, top: 214,
+};
+
 export const MAX_HEAT = 8;
 export const HEARTS = 3;
 export const W = 960;

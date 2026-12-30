@@ -2,9 +2,10 @@
 // sector badges along the bottom. Four colours, used the same way everywhere:
 // cyan labels and frames, white values, yellow for heat and score gain, magenta for warnings and prompts.
 import { W, H, ZONES, MAX_HEAT, VENT, HEARTS, heatMultiplier } from './rules.js';
-import { INK, SPRITES } from './pixels.js';
+import { INK } from './pixels.js';
 import { secondsLeft } from './run.js';
-import { drawText, drawSprite, textWidth } from './draw-pixels.js';
+import { drawText, textWidth } from './draw-pixels.js';
+import { drawArt, playArt } from './draw-voxels.js';
 
 const LABEL_Y = 18;
 const VALUE_Y = 46;
@@ -51,7 +52,7 @@ export function drawPanel(ctx, run, clock) {
   // Bottom left: shields as small copies of the fighter. Bottom right: sector badges.
   drawText(ctx, 'SHIELDS', 28, H - 44, 2, INK.C, 'left', { glow: 0.3, alpha: 0.85 });
   for (let i = 0; i < HEARTS; i++) {
-    drawSprite(ctx, SPRITES.ship, 44 + i * 36, H - 20, { scale: 2 / 7, alpha: i < run.hearts ? 1 : 0.18, glow: i < run.hearts ? 0.5 : 0 });
+    drawArt(ctx, playArt('fighter', 0, 0), 44 + i * 36, H - 20, { scale: 0.32, alpha: i < run.hearts ? 1 : 0.2, glow: i < run.hearts ? 0.6 : 0, shadow: false });
   }
   const ready = run.ship.ventCd <= 0;
   const bank = VENT.bankPerHeat * (heat * (heat + 1)) / 2 * ZONES[run.zone].scoreX;
@@ -68,6 +69,16 @@ export function drawPanel(ctx, run, clock) {
     ctx.fillRect(x, H - 34, 24, 28);
     ctx.globalAlpha = 1;
     drawText(ctx, String(i + 1), x + 12, H - 20, 2, now || done ? '#000000' : INK.C, 'center', { glow: 0 });
+  }
+
+  // The Wraith announces itself while there is still time to act: what is coming, and the way out.
+  const w = run.wraith;
+  if (w && (w.state === 'warn' || w.state === 'lock') && !run.over) {
+    const on = Math.floor(clock * 6) % 2 === 0;
+    drawText(ctx, w.state === 'lock' ? 'WRAITH LOCKED ON' : 'WRAITH INCOMING', W / 2, 94, 4, on ? INK.W : INK.R, 'center', { glow: 0.8, bold: true, shadow: '#5a0010' });
+    drawText(ctx, '↓ VENT TO BREAK THE LOCK', W / 2, 126, 3, INK.Y, 'center', { glow: 0.6, shadow: '#000000' });
+  } else if (w && w.state === 'retreat' && w.t < 1.2 && !run.over) {
+    drawText(ctx, 'LOCK BROKEN', W / 2, 94, 4, INK.C, 'center', { glow: 0.7, bold: true });
   }
 
   // A new sector announces itself once, mid-screen.

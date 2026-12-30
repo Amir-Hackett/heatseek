@@ -14,15 +14,19 @@ export function autopilot(run, ventAt = 5) {
     if (cost < bestCost) { bestCost = cost; bestX = x; }
   }
   const input = { left: bestX < ship.x - 6, right: bestX > ship.x + 6, vent: false };
-  const threat = danger(run, ship.x);
+  const threat = danger(run, ship.x, false);
   if (ship.ventCd <= 0 && (ship.heat >= ventAt || (threat > 6 && ship.heat > 0))) input.vent = true;
+  // A locking Wraith: break the lock by venting (unless the pilot was told to hold its heat).
+  const w = run.wraith;
+  if (w && ventAt < 99 && ship.ventCd <= 0 && (w.state === 'lock' || (w.state === 'warn' && w.t > 0.6))) input.vent = true;
   return input;
 }
 
 /** A round stand-in for the fighter's cells (slightly squashed: the fighter is wider than it is tall). */
 const reachGap = (x, hx, hy, r) => Math.hypot(hx - x, (hy - SHIP.y) * 1.1) - (SHIP.reach + r);
 
-function danger(run, x) {
+/** What threatens the fighter at x soon. `steer` adds the wish to stand clear of a locking Wraith's strike lane. */
+function danger(run, x, steer = true) {
   const ship = run.ship;
   let cost = 0;
   for (let tau = 0.05; tau <= 0.8; tau += 0.05) {
@@ -30,6 +34,9 @@ function danger(run, x) {
     for (const h of run.hazards) {
       if (reachGap(px, h.x + h.vx * tau, h.y + h.vy * tau, h.r) < 12) cost += 1 / (tau + 0.08);
     }
+    const w = run.wraith;
+    if (w && w.state === 'strike' && reachGap(px, w.x + w.vx * tau, w.y + w.vy * tau, 95) < 30) cost += 3 / (tau + 0.08);
+    if (steer && w && w.state === 'lock' && Math.abs(px - w.x) < 120) cost += 0.8;
     for (const e of run.enemies) {
       if (e.state !== 'dive') continue;
       const vy = e.kind === 'lancer' ? (e.lunged ? 900 : 0) : e.kind === 'husk' ? 60 : 270;
