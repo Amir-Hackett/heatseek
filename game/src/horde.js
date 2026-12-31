@@ -1,5 +1,6 @@
 // The horde: ranks of aliens that hold formation, sway as one, spit fire and peel off to dive at the fighter.
 import { ZONES, HUNTERS, HORDE, SHIP, W, H, SPARK_R, DRIP_R, HUNGER_PER_HEAT } from './rules.js';
+import { wraithBox } from './wraith.js';
 
 /** Which hunter fills each rank in a sector: deeper sectors bring new kinds. */
 export function ranksFor(zone) {
@@ -27,16 +28,24 @@ function closeIn(run, dt) {
   run.hordeSink += (sink - run.hordeSink) * Math.min(1, dt);
 }
 
-/** Fill every empty slot with the sector's hunters, warping in from above in a staggered stream. */
+/** Does a slot (or an alien holding it) sit under the Wraith? The horde makes way for it. */
+function underWraith(f, x, y) {
+  return f && x + 70 > f.x0 && x - 70 < f.x1 && y + 60 > f.y0 && y - 60 < f.y1;
+}
+
+/** Fill every empty slot with the sector's hunters, warping in from above in a staggered stream (never under the
+ *  Wraith while it hunts). */
 export function spawnHorde(run) {
   const kinds = ranksFor(run.zone);
   const taken = new Set(run.enemies.map((e) => e.r * 100 + e.c));
+  const f = wraithBox(run.wraith);
   let order = 0;
   for (let r = 0; r < HORDE.rows; r++) {
     for (let c = 0; c < HORDE.cols; c++) {
       if (taken.has(r * 100 + c)) continue;
       const kind = kinds[r];
       const s = slotXY(run, c, r);
+      if (underWraith(f, s.x, s.y)) continue;
       // Warp in: each alien drops straight down its own column into rank, column by column.
       run.enemies.push({
         id: run.nextId++, kind, hp: HUNTERS[kind].hp + (run.zone === 3 ? 1 : 0), c, r,
@@ -58,12 +67,17 @@ export function moveHorde(run, dt) {
   const zone = ZONES[run.zone];
   const pace = zone.pace;
   if (!run.attract) closeIn(run, dt);
+  const f = wraithBox(run.wraith);
   for (const e of run.enemies) {
     e.t += dt;
     e.flash = Math.max(0, e.flash - dt);
     e.kick = Math.max(0, (e.kick ?? 0) - dt);
     const slot = slotXY(run, e.c, e.r);
-    if (e.state === 'enter') {
+    // The horde makes way for the Wraith: ranks under its face fly up and out until it is gone.
+    if ((e.state === 'hold' || e.state === 'enter') && underWraith(f, e.x, e.y)) { e.state = 'flee'; e.t = 0; }
+    if (e.state === 'flee') {
+      e.y -= 460 * dt;
+    } else if (e.state === 'enter') {
       const p = ease(e.t / 1.25);
       e.x = e.ex + (slot.x - e.ex) * p;
       e.y = e.ey + (slot.y - e.ey) * p;
@@ -76,6 +90,7 @@ export function moveHorde(run, dt) {
     }
     tilt(e, dt, run.ship);
   }
+  run.enemies = run.enemies.filter((e) => e.state !== 'flee' || e.y > -90);
 }
 
 /** The hunters lock on: divers, and the whole horde once the fighter runs at x6 or hotter. Their eyes go white. */
@@ -185,14 +200,20 @@ export function huntShip(run, dt) {
   const zone = ZONES[run.zone];
   const hunger = 1 + HUNGER_PER_HEAT * run.ship.heat;
   const holding = run.enemies.filter((e) => e.state === 'hold');
+  // A fighter that sits still is easy prey: after 1.5 s in one place, the ranks take aim at it.
+  run.stillT = Math.abs(run.ship.x - (run.stillX ?? run.ship.x)) < 2 ? (run.stillT ?? 0) + dt : 0;
+  run.stillX = run.ship.x;
+  const camped = run.stillT > 1.5 ? 0.6 : 0;
   run.sparkClock -= dt * hunger;
   if (run.sparkClock <= 0) {
     run.sparkClock += zone.sparkEvery;
-    const shooters = holding.filter((e) => e.kind !== 'lancer');
+    // Ranks fire; while no rank can, an alien warping in fires once it is well on its way, so the sky never goes quiet.
+    let shooters = holding.filter((e) => e.kind !== 'lancer');
+    if (!shooters.length) shooters = run.enemies.filter((e) => e.state === 'enter' && e.t > 0.5 && e.kind !== 'lancer');
     if (shooters.length) {
       const e = shooters[run.rng.int(shooters.length)];
       if (e.kind === 'husk') fireDrip(run, e);
-      else fireSpark(run, e, run.rng.next() < 0.08 + 0.05 * run.ship.heat);
+      else fireSpark(run, e, run.rng.next() < 0.08 + 0.05 * run.ship.heat + camped);
     }
   }
   // Nothing dives in the first seconds; then they peel off, in twos once the fighter runs at x5 or hotter.

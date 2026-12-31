@@ -1,7 +1,6 @@
 // The fighter at the bottom of the screen: flies on the arrow keys, fires by itself, runs hot, vents heat.
 import { SHIP, SHOT, VENT, MAX_HEAT, W } from './rules.js';
-import { maskGap } from './pixels.js';
-import { hitFrame } from './voxels.js';
+import { maskGap, hitFrame } from './hulls.js';
 
 /** A fresh fighter in the middle of the bottom of the screen. */
 export function newShip() {
@@ -64,13 +63,13 @@ export function ventHeat(run) {
   return banked;
 }
 
-/** One more heat cell: the fighter runs hotter, its multiplier rises, and the aliens hunt it harder. */
-export function heatUp(ship) {
-  ship.heat = Math.min(MAX_HEAT, ship.heat + 1);
+/** A heat core caught (worth `v` heat): the fighter runs hotter, its multiplier rises, the aliens hunt it harder. */
+export function heatUp(ship, v = 1) {
+  ship.heat = Math.min(MAX_HEAT, ship.heat + v);
   ship.hotT = 0.5;
 }
 
-/** The gap between the fighter's drawn cells and a sprite at (x, y): 0 or less is a hit. */
+/** The gap between the fighter's hull (its core) and a shape at (x, y): 0 or less is a hit. */
 export function gapToShip(ship, sprite, x, y, limit = 40) {
   return maskGap(hitFrame('fighter', ship.bank), ship.x, SHIP.y, sprite, x, y, limit);
 }

@@ -4,8 +4,7 @@ import { newShip, flyShip, autoFireCannon, ventHeat, heatUp, gapToShip } from '.
 import { wraithStirs, moveWraith, wraithDowned } from './wraith.js';
 import { spawnHorde, moveHorde, huntShip } from './horde.js';
 import { scoreHunter, scoreWraith, scoreCloseCall, scoreVent, scoreSurvivor, popup } from './heat-score.js';
-import { SPRITES, maskGap, hazardSprite } from './pixels.js';
-import { alienFrame, hitFrame } from './voxels.js';
+import { SPRITES, maskGap, hazardSprite, alienFrame, hitFrame, wraithMood } from './hulls.js';
 
 export const STEP = 1 / 60;
 
@@ -58,7 +57,7 @@ export function stepRun(run, input, dt = STEP) {
   // The lesson: two heat cells fall to either side of the fighter early on.
   if (!run.attract && run.lessons < 2 && run.t > 1.4 + run.lessons * 1.8) {
     const side = run.lessons ? -1 : 1;
-    run.drops.push({ x: Math.max(80, Math.min(W - 80, ship.x + side * 110)), y: 150, t: 0 });
+    dropHeat(run, Math.max(80, Math.min(W - 80, ship.x + side * 110)), 150, 1);
     run.lessons++;
   }
   flyShip(ship, input, dt);
@@ -103,7 +102,7 @@ function moveBolts(run, dt) {
     const w = run.wraith;
     const dmg = s.heavy ? 2 : 1;
     const shape = s.heavy ? SPRITES.heavy : SPRITES.bolt;
-    if (w && w.y > 40 && w.state !== 'retreat' && maskGap(shape, s.x, s.y, hitFrame('wraith', w.turn), w.x, w.y, 1) <= 0) {
+    if (w && w.y > 40 && w.state !== 'retreat' && maskGap(shape, s.x, s.y, hitFrame('wraith', w.turn, wraithMood(w)), w.x, w.y, 1) <= 0) {
       // While it warns its plates are shut and fire glances off; once it locks on, its jaw opens and hits land.
       run.stats.boltHits++;
       if (w.state !== 'warn') w.hp -= dmg;
@@ -134,17 +133,32 @@ function popHunter(run, e) {
   scoreHunter(run, e);
   run.enemies = run.enemies.filter((o) => o !== e);
   const avg = HUNTERS[e.kind].drops;
-  const n = Math.floor(avg) + (run.rng.next() < avg % 1 ? 1 : 0);
-  for (let i = 0; i < n; i++) {
-    run.drops.push({ x: e.x + (i ? 18 : 0), y: e.y, t: run.rng.next() * 6 });
-  }
+  dropHeat(run, e.x, e.y, Math.floor(avg) + (run.rng.next() < avg % 1 ? 1 : 0));
   burst(run, e.x, e.y, 16, 'hunter', 220);
   run.events.push('pop');
 }
 
+/** Heat left in the sky as one core worth `n`. Never more than DROP.max cores at once: past that, the heat joins the
+ *  nearest cores that have room (up to DROP.most each), and what does not fit is lost. */
+export function dropHeat(run, x, y, n) {
+  while (n > 0 && run.drops.length < DROP.max) {
+    const v = Math.min(n, DROP.most);
+    run.drops.push({ x: x + (run.drops.length % 2 ? 26 : -26) * (n > v ? 1 : 0), y, t: run.rng.next() * 6, v });
+    n -= v;
+  }
+  if (n <= 0) return;
+  const room = run.drops.filter((d) => d.v < DROP.most).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+  for (const d of room) {
+    const add = Math.min(n, DROP.most - d.v);
+    d.v += add;
+    n -= add;
+    if (n <= 0) return;
+  }
+}
+
 function popWraith(run, w) {
   scoreWraith(run, w);
-  for (let i = 0; i < 3; i++) run.drops.push({ x: w.x + (i - 1) * 40, y: w.y, t: run.rng.next() * 6 });
+  dropHeat(run, w.x, w.y, 3);
   burst(run, w.x, w.y, 40, 'hunter', 340);
   burst(run, w.x, w.y, 20, 'heat', 200);
   run.shake = 12;
@@ -157,7 +171,11 @@ function wraithSeizes(run) {
   const w = run.wraith;
   const ship = run.ship;
   if (!w || w.state === 'retreat' || ship.inv > 0 || run.attract || run.over) return;
-  if (gapToShip(ship, hitFrame('wraith', w.turn), w.x, w.y, 1) <= 0) hurtShip(run, 'SEIZED BY THE WRAITH');
+  if (gapToShip(ship, hitFrame('wraith', w.turn, wraithMood(w)), w.x, w.y, 1) <= 0) {
+    // It has fed: for a moment its face shows it.
+    w.fed = 1.2;
+    hurtShip(run, 'SEIZED BY THE WRAITH');
+  }
 }
 
 function moveHazards(run, dt) {
@@ -197,7 +215,7 @@ function moveDrops(run, dt) {
       d.y += (SHIP.y - d.y) * k * 0.6;
     } else d.x += Math.sin(d.t * 2.5) * 30 * dt;
     if (Math.hypot(d.x - ship.x, d.y - SHIP.y) < DROP.catchR) {
-      heatUp(ship);
+      heatUp(ship, d.v);
       run.stats.maxHeat = Math.max(run.stats.maxHeat, ship.heat);
       if (ship.heat >= MAX_HEAT) popup(run, `MAX HEAT x${heatMultiplier(MAX_HEAT)}`, ship.x, 300, 'heat', 3);
       burst(run, d.x, d.y, 12, 'heat', 160);

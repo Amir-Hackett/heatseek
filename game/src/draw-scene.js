@@ -1,56 +1,63 @@
 // The live scene from a run's state: the sector's nebula and its star, the formation, the Wraith, fire, the fighter.
 import { W, H, SHIP, VENT } from './rules.js';
-import { INK } from './pixels.js';
 import { lockedOn } from './horde.js';
-import { strikeLine } from './wraith.js';
-import { drawShip, drawAlien, drawWraith, drawBolt, drawHazard, drawHeatCell, drawVent, drawParticles, drawText, bloom } from './draw-pixels.js';
-import { skyFor } from './draw-voxels.js';
+import { strikeLine, arrival } from './wraith.js';
+import { placeMessages } from './heat-score.js';
+import { drawShip, drawAlien, drawWraith, drawBolt, drawHazard, drawHeatCore, drawVent, drawParticles } from './draw-cast.js';
+import { canvas, bloom, letter } from './draw-neon.js';
 
-// Near stars: square points at two depths, drifting down over the painted sky.
-const STARS = Array.from({ length: 60 }, (_, i) => ({ x: (i * 137.508) % W, y: (i * 91.7) % H, size: i % 7 === 0 ? 3 : 2, v: [30, 60][i % 2] }));
+// Near stars: soft points at two depths, drifting down over the painted sky.
+const STARS = Array.from({ length: 60 }, (_, i) => ({ x: (i * 137.508) % W, y: (i * 91.7) % H, size: i % 7 === 0 ? 1.8 : 1.1, v: [30, 60][i % 2] }));
 
-// The play sky: near-black deep blue with a few thin neon shapes far back, in the sector's accent colour, so that
-// the ships are always the brightest things on the screen. Painted once per sector.
-const ACCENT = ['#22e8ff', '#ff3ad8', '#9a5bff', '#ff3a4a'];
-const playSkies = [];
-function playSky(zone) {
-  if (playSkies[zone]) return playSkies[zone];
-  const c = document.createElement('canvas');
-  c.width = W; c.height = H;
+/** Each sector burns its own colours, top to bottom, with glows to every corner. */
+export const SKY = [
+  { name: 'THE RIM', stops: ['#12042e', '#3a0850', '#8a0f4a', '#d8361e'], glows: [[180, 120, 420, '#6a1aa8'], [820, 560, 380, '#ff6a1a'], [60, 600, 300, '#ff2a6a'], [940, 40, 260, '#2a2aff']] },
+  { name: 'NEBULA', stops: ['#06123a', '#2a0a5a', '#7a0a6a', '#ff2a8a'], glows: [[820, 120, 420, '#1a8aa8'], [140, 560, 380, '#ff3ad8'], [900, 600, 300, '#ff6a3a'], [40, 40, 260, '#4a2aff']] },
+  { name: 'DEEP VOID', stops: ['#020a2a', '#0a1a6a', '#3a0a8a', '#8a1aff'], glows: [[200, 100, 400, '#0a6aff'], [800, 560, 380, '#b02aff'], [60, 600, 300, '#2a8aff'], [940, 40, 260, '#ff2ad8']] },
+  { name: 'BLACKOUT', stops: ['#0a0006', '#2a0012', '#5a0010', '#c0100a'], glows: [[200, 100, 400, '#5a0030'], [800, 560, 380, '#ff2a0a'], [60, 600, 300, '#a0001a'], [940, 40, 260, '#3a0040']] },
+];
+
+const skies = new Map();
+/** A sector's sky, painted once: bright on the title, held darker in play so the fire stays clear against it. */
+export function skyFor(zone, play = false) {
+  const k = `${zone}${play}`;
+  if (skies.has(k)) return skies.get(k);
+  const c = canvas(W, H);
   const g = c.getContext('2d');
+  const sky = SKY[zone];
   const grad = g.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0, '#01020a');
-  grad.addColorStop(1, zone === 3 ? '#07020a' : '#050a24');
+  sky.stops.forEach((s, i) => grad.addColorStop(i / (sky.stops.length - 1), s));
   g.fillStyle = grad;
   g.fillRect(0, 0, W, H);
-  const a = ACCENT[zone];
-  g.strokeStyle = a;
-  g.lineWidth = 2;
-  // A far planet: a thin ring of neon, mostly off the screen, and its rings.
-  const [px, py, pr] = [[840, 640, 300], [110, 660, 320], [880, 700, 360], [480, 760, 380]][zone];
-  g.globalAlpha = 0.32;
-  g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.stroke();
-  g.globalAlpha = 0.16;
-  g.beginPath(); g.ellipse(px, py, pr * 1.5, pr * 0.32, -0.25, 0, Math.PI * 2); g.stroke();
-  // A few small far beacons: hollow diamonds.
-  g.globalAlpha = 0.28;
-  for (let i = 0; i < 4; i++) {
-    const x = 90 + ((i * 263 + zone * 151) % 800), y = 110 + ((i * 157 + zone * 89) % 260), s = 5 + (i % 2) * 3;
-    g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s, y); g.lineTo(x, y + s); g.lineTo(x - s, y); g.closePath(); g.stroke();
+  for (const [x, y, r, col] of sky.glows) bloom(g, x, y, r, col, 0.5);
+  let s = 11 + zone;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  g.fillStyle = '#ffffff';
+  for (let i = 0; i < 110; i++) {
+    g.globalAlpha = 0.25 + rnd() * 0.55;
+    g.beginPath(); g.arc(rnd() * W, rnd() * H, rnd() < 0.15 ? 2.2 : 1.2, 0, 7); g.fill();
   }
   g.globalAlpha = 1;
-  playSkies[zone] = c;
+  if (play) {
+    // In play the middle, where the fire falls, is held dark; the colour stays strong at the edges and corners.
+    const v = g.createRadialGradient(W / 2, H * 0.52, 60, W / 2, H * 0.52, 560);
+    v.addColorStop(0, 'rgba(4,0,14,0.72)');
+    v.addColorStop(0.6, 'rgba(4,0,14,0.5)');
+    v.addColorStop(1, 'rgba(4,0,14,0.1)');
+    g.fillStyle = v;
+    g.fillRect(0, 0, W, H);
+  }
+  skies.set(k, c);
   return c;
 }
 
-/** A sector's place: its painted nebula and burning star (on the title), or in play (`dim` < 1) the clean neon sky;
- *  near stars drift past either way. */
-export function drawSpace(ctx, clock, dim = 1, zone = 0) {
-  ctx.drawImage(dim < 1 ? playSky(zone) : skyFor(zone), 0, 0, W, H);
+/** A sector's place: its burning sky (`play`: held darker behind the fire) and near stars drifting past. */
+export function drawSpace(ctx, clock, play = false, zone = 0) {
+  ctx.drawImage(skyFor(zone, play), 0, 0, W, H);
   ctx.fillStyle = '#ffffff';
   for (const s of STARS) {
-    ctx.globalAlpha = (s.v > 40 ? 0.8 : 0.45) * (dim < 1 ? dim : 1);
-    ctx.fillRect(Math.floor(s.x), Math.floor((s.y + clock * s.v) % H), s.size, s.size);
+    ctx.globalAlpha = (s.v > 40 ? 0.7 : 0.4) * (play ? 0.7 : 1);
+    ctx.beginPath(); ctx.arc(s.x, (s.y + clock * s.v) % H, s.size, 0, 7); ctx.fill();
   }
   ctx.globalAlpha = 1;
 }
@@ -60,20 +67,25 @@ export function drawLock(ctx, run, clock) {
   const w = run.wraith;
   if (!w || (w.state !== 'warn' && w.state !== 'lock')) return;
   const march = Math.floor(clock * 14);
-  ctx.fillStyle = INK.R;
+  ctx.save();
+  ctx.fillStyle = '#ff2a3a';
+  ctx.shadowColor = '#ff2a3a';
+  ctx.shadowBlur = 10;
   strikeLine(run).forEach(([x, y], i) => {
-    ctx.globalAlpha = (i + march) % 3 === 0 ? 1 : 0.5;
-    ctx.fillRect(Math.round(x) - 5, Math.round(y) - 5, 10, 10);
+    ctx.globalAlpha = (i + march) % 3 === 0 ? 1 : 0.45;
+    ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill();
   });
-  const r = 92 - 34 * w.lock;
-  const x = run.ship.x, y = SHIP.y + 2;
-  ctx.globalAlpha = 0.6 + 0.4 * Math.sin(clock * 20);
-  ctx.fillStyle = w.lock >= 0.99 ? INK.W : INK.R;
+  // The reticle: four red corners closing on the fighter, white once the lock is whole.
+  const r = 96 - 30 * w.lock;
+  const x = run.ship.x, y = SHIP.y;
+  ctx.globalAlpha = 0.7 + 0.3 * Math.sin(clock * 20);
+  ctx.strokeStyle = w.lock >= 0.99 ? '#ffffff' : '#ff2a3a';
+  ctx.lineWidth = 5;
+  ctx.lineJoin = 'round';
   for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-    ctx.fillRect(Math.round(x + sx * r - (sx > 0 ? 18 : 0)), Math.round(y + sy * r - (sy > 0 ? 5 : 0)), 18, 5);
-    ctx.fillRect(Math.round(x + sx * r - (sx > 0 ? 5 : 0)), Math.round(y + sy * r - (sy > 0 ? 18 : 0)), 5, 18);
+    ctx.beginPath(); ctx.moveTo(x + sx * r, y + sy * (r - 20)); ctx.lineTo(x + sx * r, y + sy * r); ctx.lineTo(x + sx * (r - 20), y + sy * r); ctx.stroke();
   }
-  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 /** The whole live scene from a run. `hideShip` leaves out the fighter and its bolts (the title's demo). */
@@ -82,72 +94,84 @@ export function drawRunScene(ctx, run, o = {}) {
   const blackout = run.zone === 3;
   ctx.save();
   if (run.shake > 0) ctx.translate(Math.round(Math.sin(clock * 91) * run.shake * 0.6), Math.round(Math.cos(clock * 77) * run.shake * 0.6));
-  // In play the sky is the clean neon one (dimmer stars in Blackout), so the ships and the fire stand out.
-  drawSpace(ctx, clock, blackout ? 0.5 : 0.7, run.zone);
+  // In play the sector's sky is held darker in the middle, so the ships and the fire stand out.
+  drawSpace(ctx, clock, true, run.zone);
   const ship = run.ship;
+  const target = [ship.x, SHIP.y];
 
   // Lancer warning lanes: red chevrons marching down the lane where the lunge will land.
+  ctx.save();
+  ctx.strokeStyle = '#ff2a3a';
+  ctx.lineWidth = 6;
+  ctx.lineJoin = 'round';
   for (const e of run.enemies) {
     if (e.kind !== 'lancer' || e.state !== 'dive' || e.lunged) continue;
     const march = Math.floor(e.t * 12) % 3;
-    ctx.fillStyle = INK.R;
-    for (let i = 0, y = e.y + 56; y < H - 40; i++, y += 46) {
+    for (let i = 0, y = e.y + 76; y < H - 40; i++, y += 46) {
       ctx.globalAlpha = (i % 3) === march ? 1 : 0.35;
-      const cx = Math.round(e.lane), cy = Math.round(y);
-      for (let k = 0; k < 3; k++) {
-        ctx.fillRect(cx - 18 + k * 6, cy + k * 6, 6, 6);
-        ctx.fillRect(cx + 12 - k * 6, cy + k * 6, 6, 6);
-      }
+      ctx.beginPath(); ctx.moveTo(e.lane - 18, y); ctx.lineTo(e.lane, y + 16); ctx.lineTo(e.lane + 18, y); ctx.stroke();
     }
-    ctx.globalAlpha = 1;
   }
+  ctx.restore();
 
   // A hot fighter lights the aliens near it from below.
   const glow = ship.heat >= 3 && !o.hideShip ? ship.heat / 8 : 0;
   for (const e of run.enemies) {
     // A hit jolts it upward for a moment (drawn only; it is hit where it stands).
-    drawAlien(ctx, e, e.x, e.y - (e.kick ?? 0) * 60, { locked: lockedOn(run, e) });
+    drawAlien(ctx, e, e.x, e.y - (e.kick ?? 0) * 60, { locked: lockedOn(run, e), target, heat: o.hideShip ? 0 : ship.heat, t: clock });
     const near = glow * Math.max(0, 1 - Math.hypot(e.x - ship.x, e.y - SHIP.y) / 380);
-    if (near > 0.02) bloom(ctx, e.x, e.y + 22, 56, '#ff7a20', near * 0.8);
+    if (near > 0.02) bloom(ctx, e.x, e.y + 30, 60, '#ff7a20', near * 0.7);
   }
-  if (run.wraith && !o.hideShip) drawWraith(ctx, run.wraith);
+  if (run.wraith && !o.hideShip) drawWraith(ctx, run.wraith, { target, alpha: arrival(run.wraith) });
   if (!o.hideShip) drawLock(ctx, run, clock);
-  for (const d of run.drops) drawHeatCell(ctx, d);
+  for (const d of run.drops) drawHeatCore(ctx, d, o.hideShip ? 999 : Math.hypot(d.x - ship.x, d.y - SHIP.y), clock);
   if (!o.hideShip) for (const s of run.shots) drawBolt(ctx, s);
   for (const h of run.hazards) drawHazard(ctx, h);
 
   if (!o.hideShip) {
     if (ship.ventT > 0) drawVent(ctx, ship.x, SHIP.y - 6, VENT.fieldR, ship.ventT / VENT.fieldFor, clock);
-    drawShip(ctx, ship.x, SHIP.y, { t: clock, heat: ship.heat, bank: ship.bank, trail: ship.trail, blink: ship.inv > 0 && !run.over });
-    // The multiplier rides beside the fighter, where the player is looking.
-    if (ship.heat > 0 && !run.over) {
-      const side = ship.x > W - 170 ? -1 : 1;
+    drawShip(ctx, ship.x, SHIP.y, { t: clock, heat: ship.heat, bank: ship.bank, blink: ship.inv > 0 && !run.over });
+    // The multiplier rides beside the fighter, where the player is looking: it marks the player.
+    if (!run.over) {
+      const side = ship.x > W - 190 ? -1 : 1;
       const hot = ship.heat >= 5;
-      // Clear of the hull and its glow, in a dark outline.
-      const x = ship.x + side * 92;
-      drawText(ctx, `x${ship.heat + 1}`, x, SHIP.y - 6, 4, hot ? INK.Y : INK.M, side > 0 ? 'left' : 'right', { glow: 0, bold: true, outline: '#05010a' });
-      if (hot) drawText(ctx, 'HUNTED', x, SHIP.y + 28, 2.5, INK.Y, side > 0 ? 'left' : 'right', { glow: 0, bold: true, outline: '#05010a' });
+      const x = ship.x + side * 78;
+      letter(ctx, ship.heat ? `x${ship.heat + 1}` : 'YOU', x, SHIP.y - 2, ship.heat ? 26 : 18, { fill: hot ? ['#ffffff', '#ffb040'] : ship.heat ? '#ff8af0' : '#a0f8ff', align: side > 0 ? 'left' : 'right', weight: 0.22 });
     }
   }
 
   drawParticles(ctx, run.particles);
   if (run.flash > 0) {
     ctx.globalAlpha = Math.min(0.5, run.flash * 1.6);
-    ctx.fillStyle = INK.R;
+    ctx.fillStyle = '#ff2a3a';
     ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 1;
   }
   ctx.restore();
-  drawPopups(ctx, run);
+  if (!o.hideShip) drawMessages(ctx, run, clock);
 }
 
-const TONE = { hunter: INK.Y, heat: INK.Y, bank: INK.C, close: INK.W, hurt: INK.R, vent: INK.C };
+/** The colours of the messages: what to do, what it gains, what it costs; the popups by what earned them. */
+export const TONE = { act: ['#ffffff', '#ffe070'], gain: ['#e8fff6', '#3dffb4'], cost: '#ff6a7a', hunter: ['#ffffff', '#ffd040'], heat: ['#e8fff6', '#3dffb4'], bank: ['#ffffff', '#40f0ff'], close: '#ffffff', hurt: '#ff4a5a', vent: '#a0f8ff' };
 
-/** Score popups: what was earned and why, in pixel type. */
-export function drawPopups(ctx, run) {
-  for (const p of run.popups) {
-    const a = p.t > 0.9 ? Math.max(0, (1.2 - p.t) / 0.3) : 1;
-    if (p.t < 0.08 && Math.floor(p.t * 60) % 2) continue;
-    drawText(ctx, p.text, p.x, Math.round(p.y), p.size, TONE[p.tone] ?? INK.W, 'center', { alpha: a, glow: 0.6 });
+/** The call to act (one at a time) and the popups, each where placeMessages put it. */
+export function drawMessages(ctx, run, clock) {
+  const m = placeMessages(run);
+  if (m.call) {
+    const b = m.call.box;
+    ctx.save();
+    ctx.globalAlpha = 0.72;
+    ctx.fillStyle = '#05010c';
+    ctx.beginPath(); ctx.roundRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 10); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = Math.floor(clock * 6) % 2 ? '#ff2a3a' : '#ffe070';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+    for (const l of m.call.lines) letter(ctx, l.text, l.x, l.y, l.size, { fill: TONE[l.tone], align: 'center', weight: 0.22, wide: 1 });
+  }
+  for (const s of m.popups) {
+    const a = s.p.t > 0.7 ? Math.max(0, (0.9 - s.p.t) / 0.2) : 1;
+    letter(ctx, s.p.text, s.x, s.y, s.size, { fill: TONE[s.p.tone] ?? '#ffffff', align: 'center', wide: 1, alpha: a });
   }
 }

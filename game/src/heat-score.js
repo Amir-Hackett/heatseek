@@ -1,5 +1,7 @@
 // Scoring: every point says what earned it. Heat multiplies everything; venting cashes the heat in.
-import { HUNTERS, WRAITH, ZONES, SURVIVOR_BONUS, VENT, HEARTS, W, heatMultiplier } from './rules.js';
+import { HUNTERS, WRAITH, ZONES, SURVIVOR_BONUS, VENT, HEARTS, MAX_HEAT, SHIP, W, H, heatMultiplier } from './rules.js';
+import { textWidth } from './font.js';
+import { wraithBox } from './wraith.js';
 
 /** Points for downing an alien: its worth times the heat multiplier (times two in Blackout), double for divers. */
 export function scoreHunter(run, e) {
@@ -60,21 +62,110 @@ export function scoreSurvivor(run) {
   return pts;
 }
 
-/** A floating number in the sky: what was earned and why. */
+/** A floating number in the sky: what was earned and why. Where it is drawn is settled by placeMessages. */
 export function popup(run, text, x, y, tone, size = 3) {
-  // size is the pixel-font cell. Keep clear of the HUD bands and edges, and well above the fighter's row (never over
-  // the fighter or the fire about to reach it); step under any young popup it would overlap. At most two at a time.
-  // Never over the Wraith's face: beside it, on the side with more room.
-  const w = run.wraith;
-  if (w && w.state !== 'retreat' && Math.abs(x - w.x) < 240) x = w.x < W / 2 ? w.x + 300 : w.x - 300;
-  x = Math.max(150, Math.min(W - 150, x));
-  y = Math.max(150, Math.min(330, y));
-  for (const p of run.popups) {
-    if (p.t < 0.6 && Math.abs(p.x - x) < 220 && Math.abs(p.y - y) < 26) y = p.y + 26;
-  }
-  run.popups.push({ text, x, y, t: 0, tone, size });
-  if (run.popups.length > 2) run.popups.shift();
+  run.popups.push({ text, x, y: Math.max(110, Math.min(420, y)), t: 0, tone, size: size * 6 });
+  if (run.popups.length > 3) run.popups.shift();
 }
+
+// ---- One message at a time: the call to act, then the popups, each in its own clear place. ----
+
+/** The playfield's no-go boxes: the panel, the bottom strip, the fighter, and the Wraith's face (as drawn now). */
+export function keepOut(run) {
+  const boxes = [{ x0: 0, y0: 0, x1: W, y1: PANEL_H }, { x0: 0, y0: H - 52, x1: W, y1: H }];
+  // The fighter with its multiplier label, which rides on either side of it.
+  if (!run.over) boxes.push({ x0: run.ship.x - 170, y0: SHIP.y - 76, x1: run.ship.x + 170, y1: H });
+  const f = wraithBox(run.wraith);
+  if (f) boxes.push(f);
+  return boxes;
+}
+/** The panel's height along the top of the screen. */
+export const PANEL_H = 66;
+
+export { wraithBox };
+
+/** One message at a time: what a new sector brings shows at the bottom edge for its first 3 s, only while no call to
+ *  act is up and the Wraith is not warning, locking or striking. */
+export function newsShows(run) {
+  const w = run.wraith;
+  return run.zoneT < 3 && run.t > 1 && !run.over && (!w || w.state === 'retreat') && !callout(run);
+}
+
+/** The call to act, if the moment needs one: what to do now, in plain words, and what it is worth or costs. */
+export function callout(run) {
+  if (run.over || run.attract) return null;
+  const ship = run.ship;
+  const w = run.wraith;
+  const bank = VENT.bankPerHeat * (ship.heat * (ship.heat + 1)) / 2 * ZONES[run.zone].scoreX;
+  if (w && (w.state === 'warn' || w.state === 'lock')) {
+    if (ship.ventCd > 0 || (w.state === 'lock' && w.t >= WRAITH.lock - WRAITH.commit)) {
+      return { lines: [['GET OUT', 'act'], ['OF ITS LANE!', 'act'], ['OR LOSE A SHIELD', 'cost']], tone: 'act' };
+    }
+    return { lines: [['↓ VENT NOW', 'act'], [bank ? `CASH +${bank}` : 'BREAK ITS LOCK', 'gain'], ['OR LOSE A SHIELD', 'cost']], tone: 'act' };
+  }
+  if (w && w.state === 'strike' && Math.abs(w.x - ship.x) < 120) return { lines: [['GET OUT', 'act'], ['OF ITS LANE!', 'act']], tone: 'act' };
+  if (w && w.state === 'retreat' && w.t < 1.2) return { lines: [['LOCK BROKEN', 'gain']], tone: 'gain' };
+  if (ship.heat >= MAX_HEAT && ship.ventCd <= 0) return { lines: [['MAX HEAT', 'gain'], [`↓ VENT +${bank}`, 'act']], tone: 'gain' };
+  if (run.t < 8 && ship.heat === 0 && run.drops.length) return { lines: [['CATCH THE CORES', 'gain'], ['HEAT UP · SCORE MORE', 'cost']], tone: 'gain' };
+  return null;
+}
+
+/** Sizes of the call's lines: one large, the rest smaller. */
+const CALL_SIZE = [26, 18, 16];
+
+/**
+ * Where every message goes this frame. The call to act stands beside the Wraith on the side with more room (or above
+ * the fighter); each popup takes the nearest free place above or below where it was earned; nothing touches another
+ * message, the fighter, the Wraith's face or the panel. A popup with no free place waits unseen.
+ */
+export function placeMessages(run) {
+  const busy = keepOut(run);
+  const out = { call: null, popups: [] };
+  const c = callout(run);
+  if (c) {
+    const f = wraithBox(run.wraith);
+    let sizes = c.lines.map((_, i) => CALL_SIZE[Math.min(i, 2)]);
+    const widest = (z) => Math.max(...c.lines.map(([t], i) => textWidth(t, z[i], 0.22, 1))) + 12;
+    // Beside the Wraith the lines shrink, if they must, to fit the room on the wider side.
+    const room = f ? Math.max(f.x0, W - f.x1) - 26 : W - 32;
+    if (widest(sizes) > room) sizes = sizes.map((z) => z * Math.max(0.5, room / widest(sizes)));
+    const wide = widest(sizes);
+    const tall = sizes.reduce((s, z) => s + z * 1.6, 0);
+    let x0, y0;
+    if (f) {
+      x0 = W - f.x1 >= f.x0 ? f.x1 + 10 : f.x0 - 10 - wide;
+      y0 = Math.max(PANEL_H + 10, run.wraith.y - tall / 2 - 10);
+    } else {
+      x0 = Math.max(16, Math.min(W - 16 - wide, run.ship.x - wide / 2));
+      y0 = SHIP.y - 96 - tall;
+    }
+    x0 = Math.max(8, Math.min(W - 8 - wide, x0));
+    const box = { x0, y0, x1: x0 + wide, y1: y0 + tall };
+    const lines = [];
+    let y = y0;
+    c.lines.forEach(([t, tone], i) => { y += sizes[i] * 0.8; lines.push({ text: t, tone, size: sizes[i], x: x0 + wide / 2, y }); y += sizes[i] * 0.8; });
+    out.call = { ...c, box, lines };
+    busy.push(box);
+  }
+  // Newest first: the latest news gets the best place.
+  for (const p of [...run.popups].reverse()) {
+    const size = Math.min(p.size, 20);
+    const w2 = textWidth(p.text, size, 0.2, 1) / 2 + 6;
+    const h2 = size * 0.5 + 6;
+    const x = Math.max(w2 + 8, Math.min(W - w2 - 8, p.x));
+    let spot = null;
+    for (const dy of [0, -34, 34, -68, 68, -102, 102, -136, -170]) {
+      const y = p.y + dy;
+      const b = { x0: x - w2, y0: y - h2, x1: x + w2, y1: y + h2 };
+      if (!busy.some((q) => overlaps(b, q))) { spot = { p, x, y, size, box: b }; break; }
+    }
+    if (spot) { out.popups.push(spot); busy.push(spot.box); }
+  }
+  return out;
+}
+
+/** Do two boxes touch? */
+export const overlaps = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
 /** The class a run earns, by score: a letter grade and 1 to 5 bars. */
 export function rankFor(score) {

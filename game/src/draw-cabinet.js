@@ -1,176 +1,140 @@
 // The cabinet screens: the title (one frightening moment of the rule) and the game over (the story of the run).
-import { W, H, HOOK, ZONES, MAX_HEAT, RUN_SECONDS, heatMultiplier } from './rules.js';
-import { INK, textRows } from './pixels.js';
-import { MODELS, blownApart, modelOf, poseMatrix, turn, project } from './voxels.js';
+import { W, H, ZONES, HUNTERS, RUN_SECONDS, heatMultiplier } from './rules.js';
 import { rankFor } from './heat-score.js';
-import { drawText, textWidth, bloom } from './draw-pixels.js';
-import { renderModel, drawArt, playArt, fighterPalette, wraithPalette, burntPalette, alienPalette } from './draw-voxels.js';
+import { letter, letterRuns, textWidth, bloom } from './draw-neon.js';
+import { closeUp, drawArt, drawFlames } from './draw-cast.js';
 import { num } from './draw-panel.js';
+import { skyFor } from './draw-scene.js';
 
-/** One solid bar-shaped prompt: dark pixel type on magenta, pulsing. */
-export function promptBar(ctx, text, cx, cy, clock, cell = 4) {
-  // The box fits the text with a margin of three cells; a thick white border, solid magenta, dark heavy letters.
-  const w = Math.round((textRows(text, 2)[0].length + 1) * cell + 6 * cell + 12), h = Math.round(7 * cell + 4 * cell + 12);
-  const x = Math.round(cx - w / 2), y = Math.round(cy - h / 2);
+/** The one button: white heavy letters on hot magenta, pulsing, its box fitted to the text. Returns its box. */
+export function button(ctx, text, x, cy, clock, align = 'center', size = 22) {
+  const w = textWidth(text, size, 0.22) + 56, h = size * 2.8;
+  const x0 = align === 'left' ? x : x - w / 2;
   const pulse = 0.5 + 0.5 * Math.sin(clock * 6);
-  bloom(ctx, cx, cy, w * 0.6, INK.M, 0.2 + 0.15 * pulse);
-  ctx.fillStyle = '#05010a';
-  ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
-  ctx.fillStyle = pulse > 0.15 ? '#ffffff' : '#ffd0f4';
-  ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = INK.M;
-  ctx.fillRect(x + 6, y + 6, w - 12, h - 12);
-  drawText(ctx, text, cx, cy, cell, '#12021a', 'center', { glow: 0, bold: true });
+  ctx.save();
+  ctx.fillStyle = '#07010f';
+  ctx.beginPath(); ctx.roundRect(x0 - 4, cy - h / 2 - 4, w + 8, h + 8, 14); ctx.fill();
+  const gr = ctx.createLinearGradient(0, cy - h / 2, 0, cy + h / 2);
+  gr.addColorStop(0, '#ff9af2'); gr.addColorStop(0.5, '#ff2bd6'); gr.addColorStop(1, '#b0108a');
+  ctx.fillStyle = gr;
+  ctx.shadowColor = '#ff2bd6'; ctx.shadowBlur = 16 + 14 * pulse;
+  ctx.beginPath(); ctx.roundRect(x0, cy - h / 2, w, h, 11); ctx.fill();
+  ctx.restore();
+  letter(ctx, text, x0 + w / 2, cy, size, { fill: '#ffffff', ink: '#3a0030', align: 'center', weight: 0.22 });
+  return { x0, y0: cy - h / 2, x1: x0 + w, y1: cy + h / 2 };
 }
 
-// Close-ups for the title and the game over: rendered once, large, with their own lights.
-const close = new Map();
-function closeUp(key, make) {
-  if (!close.has(key)) close.set(key, make());
-  return close.get(key);
+/** The logo's hot metal: white at the top, burning down to red. */
+export const HOT = ['#ffffff', '#fff2a0', '#ffc040', '#ff7a1a', '#ff3a1a'];
+const COLD_RED = ['#ffffff', '#ffd0e0', '#ff7a9a', '#ff3a5a', '#c0102a'];
+
+/** HEATSEEK, huge, in two stacked lines of heavy hot metal with depth and glow. */
+export function logo(ctx, x, y, size) {
+  const o = { fill: HOT, depth: [size * 0.06, size * 0.1, '#7a0828'], glow: 'rgba(255,90,30,0.9)', glowBlur: size * 0.35, shine: '#ffffff', slant: 0.12, weight: 0.24, wide: 1.25 };
+  letter(ctx, 'HEAT', x, y, size, o);
+  letter(ctx, 'SEEK', x, y + size * 1.32, size, o);
 }
 
-/** The logo's hot metal: white at the top, burning down to red; a dark red extrusion. */
-const HOT_METAL = ['#ffffff', '#ffffff', '#ffe8c0', '#ffc070', '#ff9a3a', '#ff6a1a', '#ff3a1a'];
+// The title's moment: the Wraith's face, jaws open, over the white-hot fighter it is about to take.
+const TITLE = { wx: 712, wy: 236, ws: 1.5, fx: 596, fy: 486, fs: 1.75, bank: -0.12 };
 
 /**
- * Title: one moment of the game's own rule. The fighter, white-hot and close, banks away; the Wraith is right on
- * it, eyes locked, claws open, lit orange by its heat; the ranks behind turn toward the heat. The logo, the rule in
- * one line, one prompt, and a strip of true totals.
+ * Title: one moment of the game's own rule. The Wraith's face fills the right half, jaws open, eyes on the white-hot
+ * fighter under it, lit from below by its heat. HEATSEEK huge on two lines, the rule in two short lines with its key
+ * words in colour, one button, and a strip of true totals.
  */
 export function drawTitle(ctx, demo, clock) {
-  // Two of the ranks, close enough to know: stalkers banking in toward the heat, eyes white.
-  const stalker = closeUp('stalker', () => renderModel(MODELS.stalker, alienPalette('stalker', true), { yaw: 0.5, roll: 0.35 }, 6.5));
-  [[118, 318], [262, 270]].forEach(([x, y], i) => drawArt(ctx, stalker, x, y + Math.sin(clock * 1.4 + i) * 4));
-  // The Wraith, face on and close, its near claw in front of the fighter and its far claw behind: two renders of
-  // one model in one pose, so they meet exactly. The fighter's white-hot light falls on its face and inner claws.
-  const [back, near] = closeUp('wraith', () => {
-    const pal = wraithPalette(true);
-    // A lighter gunmetal body and a wide cyan outline along its whole edge, so it holds against the sky.
-    pal.k = { c: [78, 80, 112], s: 0.9 };
-    pal.outline = 1;
-    pal.outlineW = 5;
-    // The fighter's white heat on the face and inner claws, and the throat's fire on the teeth and inside of the jaw.
-    pal.lights = [{ p: [-4, -42, -8], c: [255, 225, 170], k: 1.5, r: 20 }, { p: [0, -19, -2], c: [255, 150, 60], k: 1.1, r: 5 }];
-    const cells = MODELS.wraith.cells;
-    return [renderModel(modelOf(cells.filter((c) => !nearClaw(c))), pal, TITLE_POSE, TITLE_S), renderModel(modelOf(cells.filter(nearClaw)), pal, TITLE_POSE, TITLE_S)];
-  });
-  const R = poseMatrix(TITLE_POSE);
-  const at = (p) => project(turn(R, p), TITLE_S);
-  const creep = Math.sin(clock * 1.3) * 5;
-  const head = at([0, -17, 1]);
-  const ox = 722 - head[0], oy = 210 - head[1] + creep;
+  const T = TITLE;
   const bob = Math.sin(clock * 2) * 4;
-  const fx = 640, fy = 418 + bob;
+  const creep = Math.sin(clock * 1.3) * 4;
+  bloom(ctx, T.wx, T.wy, 330, '#7a20ff', 0.45);
+  const face = closeUp('title', 'wraith', T.ws, { mood: 'strike', look: [-0.6, 1], under: [(T.fx - T.wx) / T.ws, (T.fy - T.wy) / T.ws] });
+  drawArt(ctx, face, T.wx, T.wy + creep);
+  bloom(ctx, T.fx, T.fy + bob, 200, '#ff7a20', 0.6);
+  drawFlames(ctx, T.fx, T.fy + bob, T.fs, 8, clock, T.bank);
+  drawArt(ctx, closeUp('hero', 'fighter', T.fs, { heat: 8 }), T.fx, T.fy + bob, { angle: T.bank });
 
-  // A cold violet glow behind its body, so its dark mass stands off the sky.
-  bloom(ctx, ox + head[0], oy + head[1] - 40, 330, '#7a4cff', 0.4);
-  drawArt(ctx, back, ox, oy);
-  // A small, tight glow round each eye: the slit and its pupil keep their shape.
-  for (const side of [-1, 1]) {
-    const [ex, ey] = at([side * 4, -16.5, 2]);
-    bloom(ctx, ox + ex, oy + ey, 22 + 3 * Math.sin(clock * 9), '#ff8a20', 0.45);
-  }
-  // Its heat lights the space around it, and its trail burns behind.
-  bloom(ctx, fx, fy, 240, '#ff6a1a', 0.32);
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 10; i++) {
-    const k = 1 - i / 10;
-    const q = Math.round(6 + 10 * k);
-    ctx.globalAlpha = 0.6 * k;
-    ctx.fillStyle = i < 3 ? '#fff4d0' : i < 6 ? '#ffb040' : '#ff5a1a';
-    for (const side of [-1, 1]) ctx.fillRect(Math.round(fx - 20 + side * 28 - i * 9 - q / 2), Math.round(fy + 84 + i * 9), q, q);
-  }
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'source-over';
-  const fighter = closeUp('fighter', () => renderModel(MODELS.fighter, fighterPalette(7), { yaw: 0.25, roll: -0.4 }, 9.5));
-  drawArt(ctx, fighter, fx, fy, { glow: 0.5 + 0.1 * Math.sin(clock * 12) });
-  drawArt(ctx, near, ox, oy);
-
-  // The name and the rule stacked at the top left, heavy letters in a dark outline; the Wraith has the right.
-  drawText(ctx, 'HEATSEEK', 28, 58, 8, INK.W, 'left', { slant: 0.3, bold: true, rows: HOT_METAL, shadow: '#8a0a3a', outline: '#12020c', glow: 0.5 });
-  // The rule in two lines (HOOK, shortened), and one plain line on what heat and venting are.
-  drawText(ctx, HOOK.toUpperCase().split('. ')[0] + '.', 32, 130, 3, INK.W, 'left', { bold: true, glow: 0, outline: '#05010a' });
-  drawText(ctx, 'HEAT CALLS THE HUNTERS.', 32, 164, 3, INK.Y, 'left', { bold: true, glow: 0, outline: '#05010a' });
-
-  promptBar(ctx, 'PRESS ← → TO START', 252, 520, clock, 3.5);
-  drawText(ctx, `${RUN_SECONDS} SECONDS · ↓ VENT: COOL DOWN, CASH IN THE HEAT`, 32, H - 22, 2.5, INK.W, 'left', { bold: true, glow: 0, outline: '#05010a' });
+  logo(ctx, 36, 70, 84);
+  letterRuns(ctx, [['RUN', '#ffffff'], ['HOT', '#ff8a1a'], ['TO', '#ffffff'], ['SCORE MORE.', '#ffffff']], 40, 312, 22);
+  letterRuns(ctx, [['HEAT', '#ff8a1a'], ['CALLS', '#ffffff'], ['THE', '#ffffff'], ['WRAITH.', '#4ae8f0']], 40, 350, 22);
+  button(ctx, 'PRESS ← → TO FLY', 40, 452, clock, 'left');
+  letter(ctx, totals(), W / 2, H - 26, 17, { fill: '#ffffff', align: 'center' });
 }
 
-// The title's pose for the Wraith: tilted toward the viewer so its face is seen, not its back.
-const TITLE_POSE = { pitch: -0.32, yaw: -0.16, roll: 0.06 };
-const TITLE_S = 10.5; // pulled back so its whole head and both claws read as one shape
-const nearClaw = (c) => c[0] < -9 && c[1] < -4;
+/** The true totals of the game, for the title's bottom strip. */
+export function totals() {
+  return `${RUN_SECONDS} SECONDS · ${ZONES.length} SECTORS · ${Object.keys(HUNTERS).length} HUNTERS · 1 WRAITH`;
+}
+
 
 /**
- * Game over: the story of the run on the left (the Wraith with the burnt fighter in its claws, the fighter blown
- * apart, or the fighter flying clear, white-hot), and on the right what ended it, the score very large, the class
- * and what the next class needs, the best, and one retry prompt.
+ * Game over: what happened to the fighter, told by the Wraith's face on the left (grinning over the burning wreck,
+ * or snarling as the white-hot fighter flies clear), and on the right what ended it, the score very large, the class
+ * and what the next class needs, three true figures of the run, and the one button.
  */
 export function drawGameOver(ctx, run, clock) {
-  ctx.globalAlpha = 0.8;
-  ctx.fillStyle = '#05010a';
-  ctx.fillRect(0, 0, W, H);
-  ctx.globalAlpha = 1;
+  ctx.save();
+  ctx.drawImage(skyFor(run.zone), 0, 0, W, H);
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = '#05010c';
+  ctx.fillRect(W / 2 - 40, 0, W / 2 + 40, H);
+  ctx.restore();
 
   const won = run.reason === 'survived';
-  const seized = run.cause === 'SEIZED BY THE WRAITH';
   const bob = Math.sin(clock * 2) * 4;
+  const FX = 250, FY = 250, FS = 1.2;
   if (won) {
-    bloom(ctx, 250, 330, 280, '#ff8a20', 0.5);
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 14; i++) {
-      const k = 1 - i / 14;
-      ctx.globalAlpha = 0.7 * k;
-      ctx.fillStyle = i < 4 ? '#fff4d0' : i < 9 ? '#ffb040' : '#ff5a1a';
-      const q = Math.round(6 + 10 * k);
-      for (const side of [-1, 1]) ctx.fillRect(Math.round(250 + side * 30 - q / 2), Math.round(420 + i * 12 + bob), q, q);
-    }
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-    drawArt(ctx, closeUp('clear', () => renderModel(MODELS.fighter, fighterPalette(7), { pitch: 0.25 }, 7)), 250, 320 + bob);
+    // It lost its prey: furious, it watches the fighter go.
+    bloom(ctx, FX, FY - 20, 300, '#7a20ff', 0.45);
+    drawArt(ctx, closeUp('sore', 'wraith', FS * 0.85, { mood: 'hurt', look: [0.7, 0.7] }), FX - 40, FY - 40);
+    bloom(ctx, FX + 90, 430 + bob, 160, '#ff7a20', 0.6);
+    drawFlames(ctx, FX + 90, 450 + bob, 1.3, 8, clock, 0.25);
+    drawArt(ctx, closeUp('clear', 'fighter', 1.3, { heat: 8 }), FX + 90, 450 + bob, { angle: 0.25 });
   } else {
-    // Held in the claws the wreck is still whole enough to know; blown up, it is flying apart.
-    const burnt = closeUp(seized ? 'burnt-held' : 'burnt', () => renderModel(blownApart(MODELS.fighter, seized ? 0.5 : 4), burntPalette(), seized ? { yaw: 0.3, roll: 0.35 } : { yaw: 0.5, roll: 0.7 }, seized ? 7 : 6.5));
-    if (seized) {
-      const wraith = closeUp('seizer', () => {
-        const pal = wraithPalette(true);
-        // The burning wreck lights its face and claws from below, and a cold light picks out the rest.
-        pal.lights = [{ p: [0, -34, -8], c: [255, 170, 80], k: 3.4, r: 24 }, { p: [0, -10, 30], c: [170, 220, 255], k: 2.2, r: 44 }];
-        pal.outlineW = 2;
-        return renderModel(MODELS.wraith, pal, { pitch: -0.45 }, 7.5);
-      });
-      // The wreck held between the claw tips, still glowing, lighting the jaw above it; a cold glow behind the Wraith.
-      bloom(ctx, 250, 190, 240, '#7a4cff', 0.4);
-      drawArt(ctx, wraith, 250, 196 + bob * 0.5);
-      bloom(ctx, 250, 318 + bob, 170, '#ff7a20', 0.85);
-      drawArt(ctx, burnt, 250, 322 + bob, { glow: 1 });
-    } else {
-      bloom(ctx, 250, 330, 170, '#ff5a10', 0.55);
-      drawArt(ctx, burnt, 250, 320 + bob);
-    }
+    // Seized: the wreck falls burning from its jaws. Shot down: it grins down at the wreck tumbling away below.
+    const seized = run.cause === 'SEIZED BY THE WRAITH';
+    bloom(ctx, FX, FY - 20, 300, '#ff2a6a', 0.4);
+    const wreck = seized ? [FX + 6, FY + 150 + bob] : [FX + 70, FY + 250 + bob];
+    drawArt(ctx, closeUp(seized ? 'fed' : 'gloat', 'wraith', seized ? FS : FS * 0.92, { mood: seized ? 'feed' : 'lock', look: seized ? [0.05, 1] : [0.35, 1], under: [(wreck[0] - FX) / FS, (wreck[1] - FY) / FS] }), FX, seized ? FY : FY - 30);
+    bloom(ctx, wreck[0], wreck[1], 120, '#ff6a10', 0.8);
+    drawArt(ctx, closeUp('wreck', 'fighter', 1.05, { burnt: true }), wreck[0], wreck[1], { angle: 2.6 });
   }
 
-  const x = 690;
-  const rows = won ? HOT_METAL : ['#ffffff', '#ffffff', '#ffe0f0', '#ffa8c8', '#ff6a8a', '#ff3a50', '#ff2a3a'];
-  drawText(ctx, won ? 'SECTOR CLEAR' : 'SIGNAL LOST', x, 64, 6, INK.W, 'center', { slant: 0.3, bold: true, rows, shadow: won ? '#8a0a3a' : '#5a0010', glow: 0.6 });
-  drawText(ctx, run.cause, x, 122, run.cause.length > 22 ? 2 : 3, INK.W, 'center', { glow: 0.3 });
+  const x = 700;
+  const head = won ? 'YOU SURVIVED' : 'SIGNAL LOST';
+  letter(ctx, head, x, 62, Math.min(40, 40 * 440 / textWidth(head, 40, 0.24)), { fill: won ? HOT : COLD_RED, depth: [3, 5, won ? '#7a0828' : '#4a0010'], glow: won ? 'rgba(255,90,30,0.8)' : 'rgba(255,40,80,0.7)', glowBlur: 16, slant: 0.1, weight: 0.24, align: 'center' });
+  letter(ctx, run.cause, x, 112, 17, { fill: '#ffffff', align: 'center', wide: 1.05 });
 
-  drawText(ctx, 'FINAL SCORE', x, 176, 2, INK.C, 'center', { glow: 0.3 });
+  letter(ctx, 'FINAL SCORE', x, 158, 14, { fill: '#7af6ff', ink: null, align: 'center' });
   const score = num(run.score);
-  drawText(ctx, score, x, 240, score.length > 5 ? 10 : 12, INK.W, 'center', { glow: 0.8 });
+  const big = Math.min(64, 64 * 430 / textWidth(score, 64, 0.22, 1.05));
+  letter(ctx, score, x, 212, big, { fill: ['#ffffff', '#ffe070'], glow: 'rgba(255,220,120,0.6)', glowBlur: 18, weight: 0.22, wide: 1.05, align: 'center' });
 
   const rank = rankFor(run.score);
-  const rw = textWidth(rank.title, 5) + 16 + 5 * 22;
+  const tw = textWidth(rank.title, 30, 0.22);
+  const rw = tw + 18 + 5 * 22;
   const rx = x - rw / 2;
-  drawText(ctx, rank.title, rx, 334, 5, INK.Y, 'left', { glow: 0.7 });
+  letter(ctx, rank.title, rx, 290, 30, { fill: ['#ffffff', '#ff8a1a'], weight: 0.22 });
   for (let i = 0; i < 5; i++) {
-    ctx.fillStyle = i < rank.stars ? INK.Y : '#2c2440';
-    ctx.fillRect(Math.round(rx + textWidth(rank.title, 5) + 16 + i * 22), 318, 14, 32);
+    ctx.fillStyle = i < rank.stars ? '#ff8a1a' : '#2c2440';
+    ctx.beginPath(); ctx.roundRect(rx + tw + 18 + i * 22, 274, 14, 32, 3); ctx.fill();
   }
-  const next = rank.next ? `NEXT: ${rank.next.title} AT ${num(rank.next.at)}` : 'TOP CLASS';
-  drawText(ctx, next, x, 378, 3, INK.W, 'center', { glow: 0.3 });
-  drawText(ctx, `${run.newBest ? 'NEW BEST' : 'BEST'} ${num(run.best)}`, x, 418, 3, run.newBest ? INK.Y : INK.C, 'center', { glow: 0.4 });
+  letter(ctx, rank.next ? `NEXT: ${rank.next.title} AT ${num(rank.next.at)}` : 'THE TOP CLASS', x, 334, 16, { fill: '#ffffff', align: 'center', wide: 1.05 });
 
-  if (run.overT > 0.9) promptBar(ctx, '← → FLY AGAIN', x, 500, clock);
+  // Three true figures of the run.
+  const figures = [[`x${heatMultiplier(run.stats.maxHeat)}`, 'PEAK HEAT'], [String(run.stats.kills), 'DOWNED'], [num(run.best), run.newBest ? 'NEW BEST' : 'BEST']];
+  figures.forEach(([v, l], i) => {
+    const cx = x - 150 + i * 150;
+    ctx.save();
+    ctx.globalAlpha = 0.6;
+    ctx.fillStyle = '#05010c';
+    ctx.beginPath(); ctx.roundRect(cx - 68, 362, 136, 72, 10); ctx.fill();
+    ctx.restore();
+    const vs = Math.min(28, 28 * 120 / textWidth(v, 28));
+    letter(ctx, v, cx, 390, vs, { fill: i === 2 && run.newBest ? ['#ffffff', '#3dffb4'] : '#ffffff', align: 'center' });
+    letter(ctx, l, cx, 420, 12, { fill: '#7af6ff', ink: null, align: 'center' });
+  });
+
+  if (run.overT > 0.9) button(ctx, 'PRESS ← → TO FLY AGAIN', x, 500, clock, 'center', 16);
 }
+

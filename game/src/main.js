@@ -6,7 +6,7 @@ import { drawRunScene, drawSpace } from './draw-scene.js';
 import { drawPanel } from './draw-panel.js';
 import { drawTitle, drawGameOver } from './draw-cabinet.js';
 import { prepareShot } from './shots.js';
-import { prewarm, QUALITY } from './draw-voxels.js';
+import { prewarm, QUALITY } from './draw-cast.js';
 import { unlockSound, playSfx, toggleMute } from './sfx.js';
 import { startMusic, musicFollows } from './music.js';
 

@@ -2,6 +2,7 @@
 // its lane, then strikes straight down it. ↓ (vent) before the strike breaks the lock; leaving the lane dodges it;
 // enough fire while it is locked on brings it down. Pure and seeded.
 import { WRAITH, SHIP, W, H, ZONES } from './rules.js';
+import { hitFrame, wraithMood } from './hulls.js';
 
 /** Heat at x6 or more calls the Wraith; Blackout calls it once whatever the heat. */
 export function wraithStirs(run, dt) {
@@ -15,7 +16,8 @@ export function wraithStirs(run, dt) {
   if (dark) run.blackoutWraith = true;
   run.wraithMet = true;
   const x = Math.max(140, Math.min(W - 140, run.ship.x));
-  run.wraith = { state: 'warn', t: 0, x, y: -150, vx: 0, vy: 0, hp: WRAITH.hp + run.zone * 2, flash: 0, lock: 0, turn: 0, turnT: 0, path: [] };
+  // It arrives whole, below the panel: it materialises just above its post and settles onto it.
+  run.wraith = { state: 'warn', t: 0, x, y: WRAITH.top - WRAITH.rise, vx: 0, vy: 0, hp: WRAITH.hp + run.zone * 2, flash: 0, fed: 0, lock: 0, turn: 0, turnT: 0, path: [] };
   run.events.push('siren');
 }
 
@@ -27,6 +29,7 @@ export function moveWraith(run, dt) {
   const x0 = w.x;
   w.t += dt;
   w.flash = Math.max(0, w.flash - dt);
+  w.fed = Math.max(0, (w.fed ?? 0) - dt);
   if ((w.state === 'warn' || w.state === 'lock') && ship.ventT > 0) {
     w.state = 'retreat';
     w.t = 0;
@@ -36,7 +39,7 @@ export function moveWraith(run, dt) {
   }
   if (w.state === 'warn') {
     const p = Math.min(1, w.t / WRAITH.warn);
-    w.y = -150 + (WRAITH.top + 150) * (1 - (1 - p) * (1 - p));
+    w.y = WRAITH.top - WRAITH.rise * (1 - p) * (1 - p);
     w.x += (clampX(ship.x) - w.x) * Math.min(1, 2.2 * dt);
     w.lock = 0.6 * p;
     if (w.t >= WRAITH.warn) { w.state = 'lock'; w.t = 0; run.events.push('lock'); }
@@ -69,6 +72,20 @@ export function moveWraith(run, dt) {
   const want = Math.max(-3, Math.min(3, Math.round(vx / 110)));
   w.turnT -= dt;
   if (want !== w.turn && w.turnT <= 0) { w.turn += Math.sign(want - w.turn); w.turnT = 0.07; }
+}
+
+/** The box the Wraith fills now (its hull as drawn, with a margin for its glow), or null when it is not hunting. */
+export function wraithBox(w) {
+  if (!w || w.state === 'retreat') return null;
+  const f = hitFrame('wraith', w.turn ?? 0, wraithMood(w));
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const r of f.rects) { x0 = Math.min(x0, r[0]); y0 = Math.min(y0, r[1]); x1 = Math.max(x1, r[2]); y1 = Math.max(y1, r[3]); }
+  return { x0: w.x + x0 - 8, y0: w.y + y0 - 8, x1: w.x + x1 + 8, y1: w.y + y1 + 8 };
+}
+
+/** How far it has materialised (0..1): it fades in over its first moments, whole, where it will hunt. */
+export function arrival(w) {
+  return w.state === 'warn' ? Math.min(1, w.t / WRAITH.appear) : 1;
 }
 
 /** Has the Wraith stopped tracking and fixed its lane? */
