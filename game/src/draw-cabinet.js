@@ -7,13 +7,13 @@ import { num } from './draw-panel.js';
 import { skyFor } from './draw-scene.js';
 import { bakeSolid, drawSolid, project, solidsOn, worldOf } from './draw-solid.js';
 
-// ---- The solid scenes: one camera, the Wraith's head and the fighter placed in the world for each picture ----
+// ---- The solid scenes: one camera; the head and the fighter placed for each picture ----
 const CAM = { pos: [0, 0, 7], tgt: [0, 0, 0], fov: 0.62 };
 export const SCENES = {
   // The instant before the bite: jaws wide on a furnace, the glowing fighter tearing out toward the viewer.
   title: { cam: CAM, head: { pos: [1.35, 0.7, -0.3], yaw: -0.95, pitch: 0.1, roll: 0.2, scale: 1.55, jaw: 1.55, squint: 1, fire: 2.2 },
     ship: { pos: [-0.83, -0.773, 1.788], yaw: -1.017, pitch: 0.372, roll: -0.637, scale: 1, heat: 1 } },
-  // Lost (seized or shot down, the Wraith gets its meal): jaws shut on the fighter snapped in two, burning, eyes gleeful.
+  // Lost: jaws shut on the fighter snapped in two, burning, eyes gleeful.
   fed: { cam: CAM, head: { pos: [-1.85, 0.55, 0], yaw: 0.75, pitch: 0.15, roll: -0.05, scale: 1.3, jaw: 0.2, squint: -0.3, glee: 1, fire: 1.2, look: [0, 0, 1] },
     ship: { yaw: 1.292, pitch: 1.222, roll: 0.974, scale: 0.95, heat: 0.6, crumple: 1, burn: 0.6 }, held: [0.1, -0.36, 0.82], tip: [0, 0, -0.45] },
   // Survived: hurt and furious, it watches the fighter escape up and away.

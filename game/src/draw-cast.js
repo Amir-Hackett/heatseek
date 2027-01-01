@@ -72,7 +72,7 @@ export function paintWraith(g, mood = 'hunt', o = {}) {
     g.fillStyle = gr;
     glowing(g, mood === 'lock' || mood === 'strike' ? '#ff4a20' : '#ffb020', 24, () => { trace(g, eye); g.fill(); });
     g.save(); trace(g, eye); g.clip(); g.lineWidth = 5; g.strokeStyle = W.ink; g.stroke(); g.restore();
-    if (o.look) pupil(g, 'wraith', sx, o.look, mood);
+    if (o.look) pupil(g, 'wraith', sx, o.look);
     const brow = sx > 0 ? WRAITH_BROW : flip(WRAITH_BROW);
     g.save(); g.translate(0, squint);
     paintBody(g, brow, { light: W.brow[0], base: W.brow[1], dark: W.brow[2], rim: W.brow[3], ink: W.ink, rimDir: [0, -1], ow: 2.5, rw: 2 });
@@ -129,17 +129,16 @@ function paintAlien(g, kind, locked) {
 }
 
 /** A pupil, in units: offset toward `look` (a unit vector in the ship's frame, scaled 0..1). */
-function pupil(g, kind, sx, look, mood) {
+function pupil(g, kind, sx, look) {
   if (kind === 'wraith') {
     // Baked under the brow, which is painted over it.
     g.save();
     trace(g, sx > 0 ? WRAITH_EYE : flip(WRAITH_EYE)); g.clip();
     const px = sx * WRAITH_PUPIL.x + look[0] * WRAITH_PUPIL.reach, py = WRAITH_PUPIL.y + look[1] * 7;
-    const wide = mood === 'strike' ? 1.5 : mood === 'lock' ? 0.7 : 1;
     g.fillStyle = '#b00018';
-    g.beginPath(); g.ellipse(px, py, 6 * wide, 15, sx * 0.35, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(px, py, 6, 15, sx * 0.35, 0, 7); g.fill();
     g.fillStyle = '#1a0004';
-    g.beginPath(); g.ellipse(px, py, 2.6 * wide, 12, sx * 0.35, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(px, py, 2.6, 12, sx * 0.35, 0, 7); g.fill();
     g.restore();
     return;
   }
@@ -175,14 +174,14 @@ function artOf(key, s, ubox, paint) {
   return a;
 }
 
-const BOX = { fighter: [-80, -82, 80, 60], wraith: [-160, -124, 160, 190], stalker: [-90, -74, 90, 56], husk: [-70, -64, 70, 66], lancer: [-66, -66, 66, 74] };
+const BOX = { fighter: [-80, -82, 80, 60], wraith: [-160, -124, 160, 196], stalker: [-90, -74, 90, 56], husk: [-70, -64, 70, 66], lancer: [-66, -66, 66, 74] };
 /** Heat looks are painted at 5 levels. */
 export const heatLook = (h) => (h <= 0 ? 0 : h <= 2 ? 2 : h <= 4 ? 4 : h <= 6 ? 6 : 8);
 
 /** Model units per painted unit, and the model's placement, for the solids in play. */
-export const SOLID_FIT = { fighter: { S: 76, y: 0 }, wraith: { S: 118, y: -0.12, pitch: 0.45, jaw: 0.8, rim: 1 } };
-/** The solid fighter (seen from a little behind) or the Wraith's head (from a little above, neck hidden, eyes down
- *  on the fighter) in a look, over the painted art's box at its scale, near-orthographic; null without WebGL. */
+export const SOLID_FIT = { fighter: { S: 76, y: 0 }, wraith: { S: 132, y: -0.125, pitch: 0.2, jaw: 0.8, rim: 1 } };
+/** The solid fighter or the Wraith's head (lit from below, neck hidden) in a look, over the painted art's box at its
+ *  scale, near-orthographic; null without WebGL. */
 function solidArt(kind, look) {
   const s = SCALE[kind], B = BOX[kind], F = SOLID_FIT[kind];
   const cx = (B[0] + B[2]) / 2 / F.S, cy = -(B[1] + B[3]) / 2 / F.S;
