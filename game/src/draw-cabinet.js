@@ -12,8 +12,8 @@ export const SCENES = {
   // The instant before the bite: jaws wide over the gold fighter tearing away, stalkers closing from the side.
   title: {
     wraith: { s: 14, at: [722, 159], pose: { pitch: -0.36, yaw: 0.12, roll: 0.1 }, D: 60, jaw: 1 },
-    fighter: { s: 12, at: [330, 455], pose: { yaw: 2.3, roll: -0.7, pitch: 0.35 }, D: 50, heat: 3 },
-    stalkers: [{ s: 6.5, at: [90, 330], pose: { yaw: -0.9, roll: 0.4 } }, { s: 5.6, at: [150, 420], pose: { yaw: -0.7, roll: 0.3 } }],
+    fighter: { s: 12.5, at: [462, 418], pose: { yaw: 2.3, roll: -0.7, pitch: 0.35 }, D: 50, heat: 3 },
+    stalkers: [{ s: 7, at: [110, 320], pose: { yaw: -0.9, roll: 0.4 } }, { s: 6, at: [205, 440], pose: { yaw: -0.7, roll: 0.3 } }],
   },
   // Lost: the jaws on the fighter, breaking it into its cubes.
   fed: { wraith: { s: 11, at: [235, 180], pose: { pitch: -0.4, yaw: 0.1, roll: 0.08 }, D: 60, jaw: 1 }, fighter: { s: 8, pose: { yaw: 0.5, roll: 0.35, pitch: -0.6 }, D: 50, heat: 3 } },
