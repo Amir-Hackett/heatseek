@@ -1,6 +1,4 @@
-// The neon painter: smooth solid shapes with a dark outline, a light side and a dark side, a rim of a second colour
-// and a gloss; glow from inside; heavy lettering with depth. Art is painted large, once, to offscreen canvases and
-// drawn scaled down, so edges stay crisp. Every outline is drawn inside its shape, so what is solid is the hull.
+// The neon painter: solid shapes (outline inside, so what is solid is the hull), glow, heavy lettering.
 import { glyph, metrics, textWidth, fitSize } from './font.js';
 
 /** A blank offscreen canvas. */
@@ -26,9 +24,7 @@ const box = (poly) => {
 };
 
 /**
- * Paint one solid part: a fill from the light side (`light`, up and left) through `base` to the dark side (`dark`),
- * a deep shade along the far edges, a gloss (0..1) inside the lit edges, a rim of a second colour (`rim`) along the
- * edges facing `rimDir`, and the dark outline (`ink`, `ow` units) last, all inside the shape.
+ * Paint one solid part: light to dark fill, shade, gloss, a rim and the outline, all inside the shape.
  */
 export function paintBody(g, poly, o) {
   const b = box(poly);
@@ -129,9 +125,7 @@ function textPath(text, size, weight, wide) {
 }
 
 /**
- * Heavy lettering at (x, y), its cap height centred on y. `fill` is a colour or colours from top to bottom; `ink`
- * the dark outline (null for none, `ow` px); `depth` [dx, dy, colour] an extrusion behind; `glow` a colour of light
- * around it; `shine` a highlight along the tops; `slant` leans it. Returns the width drawn.
+ * Heavy lettering, cap height centred on y (fill, ink, depth, glow, shine, slant). Returns the width drawn.
  */
 export function letter(g, text, x, y, size, o = {}) {
   const weight = o.weight ?? 0.2, wide = o.wide ?? 1.2;

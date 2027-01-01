@@ -1,6 +1,4 @@
-// The instrument panel: one dark band of large drawn values across the top (score, heat and its meter, time, the
-// sector as "n OF 4"), the shields and the vent at the bottom left, what a new sector brings at the bottom right.
-// Small cyan labels, white values, yellow and orange for heat and score gain, the sector's own colour for its name.
+// The instrument panel: score, heat, time, sector across the top; shields bottom left; sector news bottom right.
 import { W, H, ZONES, MAX_HEAT, HEARTS, heatMultiplier } from './rules.js';
 import { secondsLeft } from './run.js';
 import { PANEL_H, newsShows, clockLook } from './heat-score.js';
@@ -15,8 +13,6 @@ export const num = (n) => String(Math.round(n));
 
 /** Everything a glance needs during play. */
 export function drawPanel(ctx, run, clock) {
-  // Large values, each with a short label over it: the score, the heat it earns at (with its meter), the seconds
-  // left, and the sector as "2 OF 4".
   ctx.save();
   ctx.globalAlpha = 0.78;
   ctx.fillStyle = '#04010c';
@@ -57,8 +53,7 @@ export function drawPanel(ctx, run, clock) {
   label(`SECTOR ${run.zone + 1} OF ${ZONES.length}`, W - 20, 'right');
   letter(ctx, ZONES[run.zone].name, W - 20, vy, fresh ? 24 : 22, { fill: fresh && Math.floor(clock * 6) % 2 ? '#ffffff' : accent, align: 'right', wide: 1.05, glow: fresh ? accent : null, glowBlur: 14 });
 
-  // Bottom left, on a dark plate so fire falling past never blurs it: shields as copies of the fighter, and the vent.
-  // The vent's prompt rides beside the fighter; down here only its state while it cannot be used.
+  // Bottom left, on a dark plate: the shields, and the vent's state while it cannot be used.
   const ready = run.ship.ventCd <= 0;
   const vent = run.ship.ventT > 0 ? 'VENTING' : !ready ? 'COOLING' : '';
   const vx = 30 + HEARTS * 44;

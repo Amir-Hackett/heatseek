@@ -4,7 +4,7 @@ import { textWidth } from './font.js';
 import { wraithBox } from './wraith.js';
 import { alienFrame } from './hulls.js';
 
-/** Points for downing an alien: its worth times the heat multiplier (times two in Blackout), double for divers. */
+/** Points for an alien: worth x heat (x2 in Blackout, x2 for divers). */
 export function scoreHunter(run, e) {
   const mult = heatMultiplier(run.ship.heat) * ZONES[run.zone].scoreX;
   const diving = e.state === 'dive' ? 2 : 1;
@@ -16,19 +16,18 @@ export function scoreHunter(run, e) {
   return pts;
 }
 
-/** Points for shooting down the Wraith: its bounty times the heat multiplier (times two in Blackout). */
+/** Points for the Wraith: bounty x heat. */
 export function scoreWraith(run, w) {
   const mult = heatMultiplier(run.ship.heat) * ZONES[run.zone].scoreX;
   const pts = WRAITH.points * mult;
   run.score += pts;
-  // Its bounty includes a shield, as a hot vent would have given: the brave choice is not the poorer one.
   const shield = run.hearts < HEARTS;
   if (shield) run.hearts++;
   popup(run, `WRAITH DOWN +${pts}${shield ? ' +SHIELD' : ''}`, w.x, w.y, 'bank', 3.5);
   return pts;
 }
 
-/** Alien fire that slips past the fighter within CLOSE_CALL_PX pays out: risk is the other way to score. */
+/** A close call pays out. */
 export function scoreCloseCall(run, h) {
   const mult = heatMultiplier(run.ship.heat) * ZONES[run.zone].scoreX;
   const pts = 25 * mult;
@@ -49,7 +48,6 @@ export function scoreVent(run, banked, heat) {
   run.score += pts;
   run.stats.banks++;
   run.stats.bestBank = Math.max(run.stats.bestBank, pts);
-  // Venting from x6 or hotter also repairs a shield: running hot is how you stay alive.
   const repair = heat >= VENT.repairAt && run.hearts < HEARTS;
   if (repair) run.hearts++;
   popup(run, repair ? `+${pts} +SHIELD` : `+${pts}`, run.ship.x, 330, 'bank', 3);
@@ -63,7 +61,7 @@ export function scoreSurvivor(run) {
   return pts;
 }
 
-/** A floating number in the sky: what was earned and why. Where it is drawn is settled by placeMessages. */
+/** A floating number: what was earned and why. */
 export function popup(run, text, x, y, tone, size = 3) {
   run.popups.push({ text, x, y: Math.max(110, Math.min(420, y)), t: 0, tone, size: size * 6 });
   if (run.popups.length > 3) run.popups.shift();
@@ -71,14 +69,12 @@ export function popup(run, text, x, y, tone, size = 3) {
 
 // ---- One message at a time: the call to act, then the popups, each in its own clear place. ----
 
-/** The playfield's no-go boxes: the panel, the bottom strip, the fighter, and the Wraith's face (as drawn now). */
+/** The no-go boxes: panel, bottom strip, fighter, Wraith, aliens. */
 export function keepOut(run) {
   const boxes = [{ x0: 0, y0: 0, x1: W, y1: PANEL_H }, { x0: 0, y0: H - 52, x1: W, y1: H }];
-  // The fighter with its multiplier label, which rides on either side of it.
   if (!run.over) boxes.push({ x0: run.ship.x - 170, y0: SHIP.y - 76, x1: run.ship.x + 170, y1: H });
   const f = wraithBox(run.wraith, true);
   if (f) boxes.push(f);
-  // Every alien's face in the sky (its drawn hull, a little inside its box: the eyes and the mouth).
   for (const e of run.enemies) {
     if (e.y < PANEL_H - 40 || e.y > H + 40) continue;
     const a = alienFrame(e);
@@ -91,14 +87,13 @@ export const PANEL_H = 66;
 
 export { wraithBox };
 
-/** One message at a time: what a new sector brings shows at the bottom edge for its first 3 s, only while no call to
- *  act is up and the Wraith is not warning, locking or striking. */
+/** Sector news: its first 3 s, only while nothing else speaks. */
 export function newsShows(run) {
   const w = run.wraith;
   return run.zoneT < 3 && run.t > 1 && !run.over && (!w || w.state === 'retreat') && !callout(run);
 }
 
-/** The call to act, if the moment needs one: what to do now, in plain words, and what it is worth or costs. */
+/** The call to act, if the moment needs one. */
 export function callout(run) {
   if (run.over || run.attract) return null;
   const ship = run.ship;
@@ -120,11 +115,7 @@ export function callout(run) {
 /** Sizes of the call's lines: one large, the rest smaller. */
 const CALL_SIZE = [26, 18, 16];
 
-/**
- * Where every message goes this frame. The call to act stands beside the Wraith on the side with more room (or above
- * the fighter); each popup takes the nearest free place above or below where it was earned; nothing touches another
- * message, the fighter, the Wraith's face or the panel. A popup with no free place waits unseen.
- */
+/** Where every message goes this frame: each in the nearest free place, touching nothing. */
 export function placeMessages(run) {
   const busy = keepOut(run);
   const out = { call: null, popups: [] };
@@ -133,13 +124,9 @@ export function placeMessages(run) {
     const f = wraithBox(run.wraith, true);
     let sizes = c.lines.map((_, i) => CALL_SIZE[Math.min(i, 2)]);
     const widest = (z) => Math.max(...c.lines.map(([t], i) => textWidth(t, z[i], 0.22, 1))) + 12;
-    // Beside the Wraith the lines shrink, if they must, to fit the room on the wider side.
     const room = f ? Math.max(f.x0, W - f.x1) - 26 : W - 32;
     if (widest(sizes) > room) sizes = sizes.map((z) => z * Math.max(0.5, room / widest(sizes)));
-    // The free place nearest where it belongs: beside the Wraith on its wider side, or, with no Wraith, beside the
-    // fighter's lane (never in it, where the cores and the fire come down). Free means on screen and clear of the
-    // panel, the fighter, the Wraith and every alien's face. Where nothing is free the lines shrink a step and it
-    // looks again; failing that, it stands where it belongs.
+    // The free place nearest the anchor, out of the fighter's lane; else shrink a step and look again.
     const lane = { x0: run.ship.x - 70, y0: PANEL_H, x1: run.ship.x + 70, y1: H };
     const full = sizes;
     let wide, tall, best = null, ax, ay;
@@ -166,7 +153,6 @@ export function placeMessages(run) {
     }
     let [x0, y0] = best ? [best.x, best.y] : [ax, ay];
     x0 = Math.max(8, Math.min(W - 8 - wide, x0));
-    // On screen, between the panel and the bottom strip, even beside a Wraith diving down its lane.
     y0 = Math.max(PANEL_H + 6, Math.min(H - 56 - tall, y0));
     const box = { x0, y0, x1: x0 + wide, y1: y0 + tall };
     const lines = [];
@@ -193,10 +179,7 @@ export function placeMessages(run) {
   return out;
 }
 
-/**
- * The countdown's look: white, 30 px; in the last 10 s the brightest value on the panel, glowing red, and at each
- * second it swells and settles back (it never dims).
- */
+/** The countdown: in the last 10 s the brightest value, swelling each second (never dim). */
 export function clockLook(left) {
   if (left > 10) return { size: 30, fill: '#ffffff', glow: null, alpha: 1 };
   const into = Math.ceil(left) - left;
@@ -204,16 +187,11 @@ export function clockLook(left) {
   return { size: 31 + 8 * swell, fill: ['#ffffff', '#fff4b0'], glow: 'rgba(255,50,60,0.95)', glowBlur: 14 + 10 * swell, alpha: 1 };
 }
 
-/**
- * Where the fighter's label ("YOU", or its multiplier) goes: beside the fighter, on the side away from the screen
- * edge, or the other side when a heat core is there; while cores are on both sides it waits unseen, so a core never
- * sits on it. Returns {x, align, box} or null.
- */
+/** The fighter's label ("YOU" or xN, and the vent prompt): beside it, never under a core. */
 export function labelSpot(run) {
   const ship = run.ship;
   const text = ship.heat ? `x${ship.heat + 1}` : 'YOU';
   const size = ship.heat ? 26 : 18;
-  // The one vent prompt rides under it, where the player is looking (not while a call to act says it instead).
   const bank = VENT.bankPerHeat * (ship.heat * (ship.heat + 1)) / 2 * ZONES[run.zone].scoreX;
   const vent = ship.heat && ship.ventCd <= 0 && ship.ventT <= 0 && !callout(run) ? `↓ VENT +${bank}` : null;
   const w = Math.max(textWidth(text, size, 0.22), vent ? textWidth(vent, 13, 0.22, 1) : 0);

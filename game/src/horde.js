@@ -33,8 +33,7 @@ function underWraith(f, x, y) {
   return f && x + 70 > f.x0 && x - 70 < f.x1 && y + 60 > f.y0 && y - 60 < f.y1;
 }
 
-/** Fill every empty slot with the sector's hunters, warping in from above in a staggered stream (never under the
- *  Wraith while it hunts). */
+/** Fill empty slots, warping in column by column (never under the Wraith). */
 export function spawnHorde(run) {
   const kinds = ranksFor(run.zone);
   const taken = new Set(run.enemies.map((e) => e.r * 100 + e.c));
@@ -46,7 +45,6 @@ export function spawnHorde(run) {
       const kind = kinds[r];
       const s = slotXY(run, c, r);
       if (underWraith(f, s.x, s.y)) continue;
-      // Warp in: each alien fades in just above its place, below the panel, and settles into rank, column by column.
       const y = s.y - WARP_DROP;
       run.enemies.push({
         id: run.nextId++, kind, hp: HUNTERS[kind].hp + (run.zone === 3 ? 1 : 0), c, r,
@@ -63,10 +61,8 @@ export function spawnHorde(run) {
 
 const ease = (p) => (p < 0 ? 0 : p > 1 ? 1 : p * p * (3 - 2 * p));
 
-/** How far above its place an alien warps in, and how long the warp (in and out) takes. */
 const WARP_DROP = 16, WARP_IN = 0.35, WARP_OUT = 0.3;
-/** How solid an alien is: fading in as it warps in, fading out as it makes way for the Wraith; 1 otherwise. An alien
- *  is only hit once it is solid enough to be seen. */
+/** How solid an alien is as it warps in or out (1 otherwise). */
 export function warpOf(e) {
   if (e.state === 'enter') return Math.max(0, Math.min(1, e.t / WARP_IN));
   if (e.state === 'flee') return Math.max(0, 1 - e.t / WARP_OUT);
@@ -106,15 +102,10 @@ export function moveHorde(run, dt) {
   run.enemies = run.enemies.filter((e) => e.state !== 'flee' || e.t < WARP_OUT);
 }
 
-/**
- * No alien stacks on another: an alien on the move that comes within a body of another eases aside, away from it;
- * ranks stand fast, and a lancer keeps to the lane it showed. The step aside is kept in e.dodge and added to where
- * its flight puts it, so it is hit where it is drawn.
- */
+/** No alien stacks on another: a mover within a body of another eases aside (kept in e.dodge). */
 function spread(run, dt) {
   const list = run.enemies;
   for (const e of list) {
-    // A fleeing alien keeps its x (its flight does not set it afresh each step); a lunging lancer keeps its lane.
     if (e.state === 'flee') continue;
     if (e.kind === 'lancer' && e.state === 'dive' && e.lunged) { e.dodge = 0; continue; }
     let want = 0;
@@ -123,7 +114,6 @@ function spread(run, dt) {
         // Ranks stand fast, except to let a lunging lancer through.
         if (o === e || warpOf(o) < 0.5 || (e.state === 'hold' && !(o.kind === 'lancer' && o.state === 'dive'))) continue;
         const dx = e.x - o.x, dy = e.y - o.y;
-        // It keeps to the side it is already drawn on, so it never flips across the other.
         const side = e.x + (e.dodge ?? 0) - o.x;
         if (Math.abs(dx) < SPREAD.x && Math.abs(dy) < SPREAD.y) want += (side > 0 || (side === 0 && e.id > o.id) ? 1 : -1) * (SPREAD.x - Math.sign(side || 1) * dx);
       }
@@ -143,10 +133,7 @@ export function lockedOn(run, e) {
   return e.state === 'dive' || run.ship.heat >= 5;
 }
 
-/**
- * Divers bank into their swoop: the turn follows the direction of travel in steps (one pre-rendered pose each, up
- * to 3), easing one step at a time. Aliens holding rank turn toward the fighter as it runs hot.
- */
+/** Divers bank into their swoop (up to 3 poses); ranks turn toward a hot fighter. */
 function tilt(e, dt, ship) {
   const vx = (e.x - e.lx) / dt;
   const vy = (e.y - e.ly) / dt;
@@ -169,7 +156,7 @@ function tilt(e, dt, ship) {
 function diveStep(run, e, dt, pace, slot) {
   const ship = run.ship;
   if (e.kind === 'stalker') {
-    // A weaving S-curve, spitting plasma on the way down. Its lane is where the fighter was when it peeled off: it weaves down that lane, it does not home.
+    // A weaving S-curve down the lane where the fighter was, spitting plasma.
     e.y += 195 * pace * dt;
     const p = ease((e.y - e.ey) / (SHIP.y - e.ey));
     e.x = e.ex + (e.lane - e.ex) * p + Math.sin(e.t * 3.4) * 28 * (1 - p * 0.6);
@@ -189,8 +176,7 @@ function diveStep(run, e, dt, pace, slot) {
       if (e.t >= down + up) { e.state = 'hold'; e.t = 0; }
     }
   } else {
-    // The lancer shows its lane first (the warning line), slides over it, then lunges straight down; in Blackout it
-    // shows it for less time.
+    // The lancer shows its lane, slides over it, then lunges straight down.
     const warn = run.zone === 3 ? 0.55 : 0.8;
     if (e.t < warn) {
       e.x = e.ex + (e.lane - e.ex) * ease(e.t / (warn * 0.6));
@@ -219,8 +205,7 @@ export function fireSpark(run, e, aimed) {
   let vx = (run.rng.next() - 0.5) * 60;
   let vy = speed;
   if (aimed) {
-    // Aimed, but always mostly downward (at most about 40° off vertical), so plasma never skims along the bottom.
-    const dy = Math.max(60, SHIP.y - e.y);
+      const dy = Math.max(60, SHIP.y - e.y);
     const dx = Math.max(-0.85 * dy, Math.min(0.85 * dy, run.ship.x - e.x));
     const d = Math.hypot(dx, dy);
     vx = (dx / d) * speed;
@@ -234,7 +219,6 @@ export function fireSpark(run, e, aimed) {
 export function fireDrip(run, e) {
   const vy = 150 * ZONES[run.zone].pace;
   let vx = 0;
-  // Aimed more often the hotter the fighter runs, and always in Blackout, where standing still is never safe.
   if (run.rng.next() < 0.2 + 0.08 * run.ship.heat || run.zone === 3) {
     const time = Math.max(0.5, (SHIP.y - e.y) / vy);
     const slant = (run.zone === 3 ? 2 : 0.6) * vy;
@@ -256,7 +240,6 @@ export function huntShip(run, dt) {
   run.sparkClock -= dt * hunger;
   if (run.sparkClock <= 0) {
     run.sparkClock += zone.sparkEvery;
-    // Ranks fire; while no rank can, an alien warping in fires once it is well on its way, so the sky never goes quiet.
     let shooters = holding.filter((e) => e.kind !== 'lancer');
     if (!shooters.length) shooters = run.enemies.filter((e) => e.state === 'enter' && e.t > 0.5 && e.kind !== 'lancer');
     if (shooters.length) {
@@ -274,7 +257,6 @@ export function huntShip(run, dt) {
     for (let i = 0; i < divers; i++) {
       let pool = holding.filter((e) => e.state === 'hold');
       if (!pool.length) break;
-      // After the first sector most dives come from the far side of the fighter, so they swoop across the middle.
       const across = pool.filter((e) => (e.x - W / 2) * (run.ship.x - W / 2) < 0);
       if (run.zone > 0 && across.length && run.rng.next() < 0.7) pool = across;
       peelOff(run, pool[run.rng.int(pool.length)]);

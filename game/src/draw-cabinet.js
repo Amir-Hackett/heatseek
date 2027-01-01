@@ -14,7 +14,6 @@ export const SCENES = {
   title: { cam: CAM, head: { pos: [1.75, 0.6, -0.6], yaw: -0.95, pitch: 0.3, roll: 0.12, scale: 1.85, jaw: 0.72, squint: 0.7, fire: 1.3 },
     ship: { pos: [-0.55, -0.62, 2.1], yaw: -0.72, pitch: 0.4, roll: 0.55, scale: 1.05, heat: 1 } },
   // Seized: jaws shut on the crumpled fighter, still bright and sparking, the eyes gleeful.
-  // (The fighter lies across the jaws facing the camera, nose to the right: yaw and roll a quarter turn each.)
   fed: { cam: CAM, head: { pos: [-1.85, 0.3, 0], yaw: 0.6, pitch: 0.15, roll: -0.05, scale: 1.5, jaw: 0.14, squint: -0.3, glee: 1, fire: 1.2, look: [0, 0, 1] },
     ship: { yaw: Math.PI / 2 + 0.2, pitch: 0.15, roll: Math.PI / 2 - 0.45, scale: 1.0, heat: 0.5, crumple: 0.6 }, held: [0.05, -0.3, 0.92] },
   // Shot down: it grins down at the wreck tumbling away below.
@@ -222,13 +221,9 @@ export function logo(ctx, x, y, size) {
   letter(ctx, 'SEEK', x, y + size * 1.32, size, o);
 }
 
-// The title's moment: the Wraith's face, jaws open, over the white-hot fighter it is about to take.
 const TITLE = { wx: 712, wy: 236, ws: 1.5, fx: 596, fy: 486, fs: 1.75, bank: -0.12 };
 
-/**
- * Title: the instant before the bite, in solid models (above); without WebGL, the painted face over the white-hot
- * fighter. HEATSEEK huge on two lines, one button, and the rule in two lines with its key words in colour.
- */
+/** Title: the instant before the bite (solid, else painted), the logo, one button, the rule. */
 export function drawTitle(ctx, demo, clock) {
   if (solidTitle(ctx, clock)) return;
   const T = TITLE;
@@ -253,11 +248,7 @@ export function drawTitle(ctx, demo, clock) {
 }
 
 
-/**
- * Game over: what happened to the fighter, told by the Wraith's face on the left (grinning over the burning wreck,
- * or snarling as the white-hot fighter flies clear), and on the right what ended it, the score very large, the class
- * and what the next class needs, three true figures of the run, and the one button.
- */
+/** Game over: the Wraith's picture on the left; cause, score, class, three figures, the button. */
 export function drawGameOver(ctx, run, clock) {
   ctx.save();
   ctx.drawImage(skyFor(run.zone), 0, 0, W, H);
@@ -281,7 +272,6 @@ export function drawGameOver(ctx, run, clock) {
     drawFlames(ctx, FX + 90, 450 + bob, 1.3, 8, clock, 0.25);
     drawArt(ctx, closeUp('clear', 'fighter', 1.3, { heat: 8 }), FX + 90, 450 + bob, { angle: 0.25 });
   } else if (!solid) {
-    // Seized: the wreck falls burning from its jaws. Shot down: it grins down at the wreck tumbling away below.
     const seized = run.cause === 'SEIZED BY THE WRAITH';
     bloom(ctx, FX, FY - 20, 300, '#ff2a6a', 0.4);
     const wreck = seized ? [FX + 6, FY + 150 + bob] : [FX + 70, FY + 250 + bob];

@@ -1,5 +1,4 @@
-// The lettering: a heavy, wide face of our own, every glyph a few thick chamfered strokes on a 4 x 6 grid. Pure (no
-// DOM): the drawing code strokes these lines; the layout code measures text with textWidth, the same numbers.
+// The lettering: a heavy face of our own, thick strokes on a 4 x 6 grid. Pure (no DOM).
 
 // Each glyph: [width in grid units, ...strokes], a stroke being a list of [x, y] points (y down, 0..6).
 const G = {

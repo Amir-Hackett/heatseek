@@ -1,12 +1,10 @@
-// The cast, painted: the fighter (cold steel to white-hot), the Wraith's face in its five moods, the three aliens,
-// the heat cores, the fire, the vent and the sparks. Each ship is painted once per look to an offscreen canvas at
-// twice its size; the eyes are drawn live on top, so every eye looks at the fighter.
+// The cast, painted once per look at twice size; the eyes are drawn live, on the fighter.
 import { SCALE, WRAITH_MOODS, wraithParts, wraithMood, WRAITH_EYE, WRAITH_BROW, WRAITH_PUPIL, WRAITH_CHEEK,
   FIGHTER_HULL, FIGHTER_CANOPY, ALIENS, FIRE, flip, turnOf } from './hulls.js';
 import { canvas, trace, paintBody, glowing, bloom } from './draw-neon.js';
 
 const RES = 2;
-/** Settings for weak machines: switched on by main.js when frames take too long (no soft glow on the fire). */
+/** Weak machines: no soft glow on the fire. */
 export const QUALITY = { low: false };
 
 const mixc = (a, b, k) => {
@@ -65,8 +63,7 @@ function paintFighter(g, heat, burnt = false) {
   paintBody(g, FIGHTER_CANOPY, { light: '#9ae8ff', base: '#0a3a6a', dark: '#020818', rim: '#ffffff', ink: '#020818', ow: 2, shade: 0.15, gloss: 0.8 });
 }
 
-/** The Wraith's face in a mood. `o.under`: a point (units) the white-hot fighter lights it from; `o.look`: bake the
- *  pupils in, looking that way (close-ups); otherwise the eyes are left for drawEyes. */
+/** The Wraith's face in a mood (`o.under`: lit from; `o.look`: pupils baked in). */
 export function paintWraith(g, mood = 'hunt', o = {}) {
   const P = wraithParts(mood);
   const W = WRAITH_PAINT;
@@ -223,7 +220,7 @@ const BOX = { fighter: [-80, -82, 80, 60], wraith: [-160, -124, 160, 190], stalk
 /** Heat looks are painted at 5 levels. */
 export const heatLook = (h) => (h <= 0 ? 0 : h <= 2 ? 2 : h <= 4 ? 4 : h <= 6 ? 6 : 8);
 
-/** The painted art of a ship in play, by kind and look (fighter: heat level; Wraith: mood; aliens: 'U' or 'L'). */
+/** A ship's art in play, by kind and look. */
 export function playArt(kind, look) {
   const s = SCALE[kind];
   if (kind === 'fighter') return artOf(`f${look}`, s, BOX.fighter, (g) => paintFighter(g, look));
@@ -249,7 +246,7 @@ export function drawArt(ctx, art, x, y, o = {}) {
   ctx.restore();
 }
 
-/** The direction from a ship at (x, y), turned by angle, to a target, in the ship's own frame (a unit vector). */
+/** The unit direction to a target in a ship's own frame. */
 function lookAt(x, y, angle, tx, ty) {
   const dx = tx - x, dy = ty - y;
   const c = Math.cos(-angle), s = Math.sin(-angle);
@@ -258,7 +255,7 @@ function lookAt(x, y, angle, tx, ty) {
   return [lx / d, ly / d];
 }
 
-/** The eyes, live: pupils turned toward a target, `keen` 0..1 of the way (cold aliens glance about). */
+/** The eyes, live, turned `keen` of the way toward a target. */
 function drawEyes(ctx, kind, x, y, angle, s, look, mood) {
   ctx.save();
   ctx.translate(x, y);
@@ -282,7 +279,7 @@ export function drawShip(ctx, x, y, o = {}) {
   drawArt(ctx, playArt('fighter', heatLook(heat)), x, y, { angle, alpha: blink ? 0.45 : 1 });
 }
 
-/** Engine fire behind a fighter drawn at `s` px per unit: flickering, longer and whiter the hotter it runs. */
+/** Engine fire, longer and whiter the hotter it runs. */
 export function drawFlames(ctx, x, y, s, heat, t, angle = 0) {
   ctx.save();
   ctx.translate(x, y);
@@ -318,7 +315,7 @@ export function drawAlien(ctx, e, x, y, o = {}) {
   drawEyes(ctx, e.kind, x, y, angle, SCALE[e.kind], look);
 }
 
-/** The Wraith: its face in the mood of the moment, eyes always on the fighter; it materialises as it arrives. */
+/** The Wraith's face in its mood, eyes on the fighter. */
 export function drawWraith(ctx, w, o = {}) {
   const mood = wraithMood(w);
   const angle = turnOf('wraith', w.turn ?? 0);
@@ -332,7 +329,7 @@ export function drawWraith(ctx, w, o = {}) {
   ctx.restore();
 }
 
-/** The fighter's bolts: slim capsules of light (hot: gold; heavy: wider). The solid core is the hull. */
+/** The fighter's bolts (hot: gold). */
 export function drawBolt(ctx, s) {
   const p = s.heavy ? FIRE.heavy : FIRE.bolt;
   const w = p[1][0] - p[0][0], h = p[2][1] - p[1][1];
@@ -356,9 +353,7 @@ function fireSprite(kind) {
   const c = canvas(40 * k, 48 * k);
   const g = c.getContext('2d');
   g.setTransform(k, 0, 0, k, 20 * k, 24 * k);
-  // A dark halo first, so fire reads on any sky; then the solid shape.
   g.save(); g.filter = 'blur(3px)'; g.globalAlpha = 0.55; trace(g, poly); g.lineWidth = 6; g.strokeStyle = '#000000'; g.stroke(); g.restore();
-  // All enemy fire is one danger colour, red; only the heat cores (the pickups) are mint, and diamonds.
   if (kind === 'drip') paintBody(g, poly, { light: '#ffd0c8', base: '#ff3a3a', dark: '#8a0014', ink: '#1a0004', ow: 1.2, shade: 0, gloss: 0.6, rim: '#ffffff', rw: 0.8 });
   else paintBody(g, poly, { light: '#ffffff', base: '#ff3a4a', dark: '#8a0010', ink: '#2a0004', ow: 1.2, shade: 0, rim: '#ffd0d0', rw: 0.8 });
   if (kind !== 'drip') { g.fillStyle = '#ffffff'; trace(g, poly.map(([x, y]) => [x * 0.35, y * 0.55])); g.fill(); }
@@ -383,7 +378,7 @@ export function drawHazard(ctx, h) {
   ctx.drawImage(a.c, h.x - 20, h.y - 24, 40, 48);
 }
 
-/** A heat core: a mint crystal, quiet until the fighter comes near, larger the more heat it carries. */
+/** A heat core: a mint crystal. */
 export function drawHeatCore(ctx, d, near, t) {
   const v = d.v ?? 1;
   const r = 9 + v * 3;
@@ -444,7 +439,7 @@ export function drawParticles(ctx, parts) {
   ctx.restore();
 }
 
-/** A kill's blast: a white flash of light that fades as a hot ring spreads out from it. */
+/** A kill's blast: a white flash and a spreading ring. */
 export function drawBlasts(ctx, blasts) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -468,7 +463,7 @@ const queue = [];
 for (const h of [0, 2, 4, 6, 8]) queue.push(['fighter', h]);
 for (const m of Object.keys(WRAITH_MOODS)) queue.push(['wraith', m]);
 for (const k of ['stalker', 'husk', 'lancer']) for (const l of ['U', 'L']) queue.push([k, l]);
-/** Paint the play art ahead, a few at a time while the title is up. Returns true once all is painted. */
+/** Paint the play art ahead, a few at a time; true when done. */
 export function prewarm(budget) {
   let n = 0;
   while (queue.length && n++ < budget) playArt(...queue.shift());

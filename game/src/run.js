@@ -8,16 +8,14 @@ import { SPRITES, maskGap, hazardSprite, alienFrame, hitFrame, wraithMood } from
 
 export const STEP = 1 / 60;
 
-/** A new run from a seed. Only the best score carries over from the last one. `attract` is the title's demo horde. */
+/** A new run from a seed; only the best score carries over. */
 export function newRun(seed, best = 0, attract = false) {
   const run = {
     seed, rng: makeRng(seed), t: 0, attract, zone: 0, zoneT: 0, wave: 0, nextId: 1,
     ship: newShip(), hearts: HEARTS, score: 0, best, newBest: false,
     shots: [], enemies: [], hazards: [], drops: [], popups: [], particles: [], blasts: [],
-    // Looks only (sparks, pieces): their own random stream, so effects never change how a run plays.
     fx: makeRng(seed * 7 + 13),
-    // A gentle opening: the first fire comes at 1.4 s, the first dive not before HORDE.calm, and two heat cells fall
-    // to teach the heat before anything is aimed at the fighter.
+    // A gentle opening: first fire at 1.4 s, no dive before HORDE.calm.
     sparkClock: 1.4, diveClock: HORDE.calm, waveClock: 0, refillClock: HORDE.refill, lessons: 0, shake: 0, flash: 0,
     hordeX: W / 2, hordeSink: 0,
     wraith: null, wraithCd: WRAITH.firstAt, wraithMet: false, blackoutWraith: false,
@@ -48,7 +46,6 @@ export function stepRun(run, input, dt = STEP) {
     run.waveClock += dt;
     if (run.waveClock > 0.7) { run.waveClock = 0; spawnHorde(run); }
   }
-  // Empty slots refill every few seconds, so the sky is never empty.
   run.refillClock -= dt;
   if (run.refillClock <= 0) {
     run.refillClock = HORDE.refill;
@@ -92,7 +89,6 @@ export function stepRun(run, input, dt = STEP) {
 function moveBolts(run, dt) {
   const keep = [];
   for (const s of run.shots) {
-    // Heat-seeking bolts: each bends toward the nearest alien just ahead of it (within SHOT.seek px to the side).
     let aim = null;
     for (const e of run.enemies) {
       if (e.y > s.y - 10 || e.y < 20 || warpOf(e) < 0.6 || Math.abs(e.x - s.x) > SHOT.seek) continue;
@@ -105,7 +101,6 @@ function moveBolts(run, dt) {
     const dmg = s.heavy ? 2 : 1;
     const shape = s.heavy ? SPRITES.heavy : SPRITES.bolt;
     if (w && w.y > 40 && w.state !== 'retreat' && maskGap(shape, s.x, s.y, hitFrame('wraith', w.turn, wraithMood(w)), w.x, w.y, 1) <= 0) {
-      // While it warns its plates are shut and fire glances off; once it locks on, its jaw opens and hits land.
       run.stats.boltHits++;
       if (w.state !== 'warn') w.hp -= dmg;
       w.flash = 0.1;
@@ -151,8 +146,7 @@ function kaboom(run, x, y, kind) {
   run.shake = Math.max(run.shake, 2.5 + h * 0.6);
 }
 
-/** Heat left in the sky as one core worth `n`. Never more than DROP.max cores at once: past that, the heat joins the
- *  nearest cores that have room (up to DROP.most each), and what does not fit is lost. */
+/** Heat left as a core worth `n` (past DROP.max cores it joins the nearest). */
 export function dropHeat(run, x, y, n) {
   while (n > 0 && run.drops.length < DROP.max) {
     const v = Math.min(n, DROP.most);
@@ -220,7 +214,6 @@ function moveDrops(run, dt) {
   for (const d of run.drops) {
     d.t += dt;
     d.y += DROP.fall * dt;
-    // A heat cell drifts toward a fighter that comes near it: reaching for it is rewarded, not punished.
     const near = Math.hypot(d.x - ship.x, d.y - SHIP.y);
     if (near < DROP.pull && !run.attract) {
       const k = (DROP.drift * dt) / Math.max(1, near);
@@ -230,7 +223,6 @@ function moveDrops(run, dt) {
     if (Math.hypot(d.x - ship.x, d.y - SHIP.y) < DROP.catchR) {
       heatUp(ship, d.v);
       run.stats.maxHeat = Math.max(run.stats.maxHeat, ship.heat);
-      // (Max heat is told once, by the call to act: "MAX HEAT / ↓ VENT +N", not by a popup per core.)
       burst(run, d.x, d.y, 12, 'heat', 160);
       run.events.push('catch');
       continue;
@@ -265,7 +257,6 @@ function hurtShip(run, cause) {
   run.shake = 14;
   run.flash = 0.25;
   run.cause = cause;
-  // The label stands well above the fighter, clear of it and of the fire coming down on it.
   popup(run, 'SHIELD DOWN', ship.x, SHIP.y - 170, 'hurt', 2.5);
   burst(run, ship.x, SHIP.y, 20, 'ship', 260);
   run.events.push('hit');
@@ -299,7 +290,6 @@ function burst(run, x, y, n, tone, speed, piece = false) {
     const a = r.next() * Math.PI * 2;
     const v = speed * (0.3 + r.next() * 0.7);
     const p = { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: 0.4 + r.next() * 0.4, tone };
-    // A piece of the hull: a shard that spins as it flies, and lasts a little longer.
     if (piece) { p.piece = true; p.spin = (r.next() - 0.5) * 24; p.life += 0.3; p.size = 4 + r.next() * 5; }
     run.particles.push(p);
   }

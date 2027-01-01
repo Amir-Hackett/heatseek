@@ -1,7 +1,5 @@
-// Solid models: the Wraith's head and the fighter as signed distance fields, ray-marched in a WebGL shader and baked
-// once to offscreen canvases. Near-black armour lit by a cold key light, a hard teal rim all the way round and the
-// furnace in the Wraith's throat, with soft shadows, contact shadows and gloss. The Wraith's one feature of its own:
-// gunsights for pupils, locked on its prey. Without WebGL every bake returns null and the painted art is used.
+// Solid models: the Wraith's head and the fighter as distance fields, ray-marched in WebGL and baked once. Near-black
+// armour, a cold key light, a teal rim, the throat's furnace; gunsight pupils. Without WebGL: null (painted art).
 
 const FRAG = `
 precision highp float;
@@ -323,10 +321,7 @@ export function project(s, part, local, w, h) {
   return [w / 2 + dot(d, rt) * k * h, h / 2 - dot(d, up) * k * h];
 }
 
-/**
- * Render scene `s` (cam, head and/or ship, each with pos, yaw/pitch/roll and scale) as seen in a full frame of
- * fw x fh px, keeping only the window `box` = [x, y, w, h] of it. A new canvas of w x h, or null without WebGL.
- */
+/** Render scene `s` in a fw x fh frame, keeping only `box` [x, y, w, h]: a canvas, or null. */
 export function renderSolid(s, fw, fh, box = [0, 0, fw, fh]) {
   if (!setup()) return null;
   const [bx, by, w, h] = box.map(Math.round);
@@ -367,10 +362,7 @@ export function renderSolid(s, fw, fh, box = [0, 0, fw, fh]) {
 }
 
 const baked = new Map();
-/**
- * A scene's render, baked once at 1.5x and kept (`part`: 'head', 'ship' or both; `box`: the window of the 960 x 600
- * frame it fills, in frame px). Draw it with drawSolid. Null without WebGL.
- */
+/** A scene part's render, baked once at 1.5x for `box` of the frame; null without WebGL. */
 export function bakeSolid(key, s, part = 'both', box = [0, 0, 960, 600]) {
   const k = key + ':' + part;
   if (!baked.has(k)) {

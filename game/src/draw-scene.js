@@ -18,7 +18,7 @@ export const SKY = [
 ];
 
 const skies = new Map();
-/** A sector's sky, painted once: bright on the title, held darker in play so the fire stays clear against it. */
+/** A sector's sky, painted once (held darker in play). */
 export function skyFor(zone, play = false) {
   const k = `${zone}${play}`;
   if (skies.has(k)) return skies.get(k);
@@ -39,7 +39,6 @@ export function skyFor(zone, play = false) {
   }
   g.globalAlpha = 1;
   if (play) {
-    // In play the middle, where the fire falls, is held dark; the colour stays strong at the edges and corners.
     const v = g.createRadialGradient(W / 2, H * 0.52, 60, W / 2, H * 0.52, 560);
     v.addColorStop(0, 'rgba(4,0,14,0.72)');
     v.addColorStop(0.6, 'rgba(4,0,14,0.5)');
@@ -51,7 +50,7 @@ export function skyFor(zone, play = false) {
   return c;
 }
 
-/** A sector's place: its burning sky (`play`: held darker behind the fire) and near stars drifting past. */
+/** A sector's sky and drifting stars. */
 export function drawSpace(ctx, clock, play = false, zone = 0) {
   ctx.drawImage(skyFor(zone, play), 0, 0, W, H);
   ctx.fillStyle = '#ffffff';
@@ -62,14 +61,13 @@ export function drawSpace(ctx, clock, play = false, zone = 0) {
   ctx.globalAlpha = 1;
 }
 
-/** The Wraith's warning: where its strike will land, bending toward the fighter, and a reticle closing on it. */
+/** The Wraith's warning: its strike lane and a reticle closing on the fighter. */
 export function drawLock(ctx, run, clock) {
   const w = run.wraith;
   if (!w || (w.state !== 'warn' && w.state !== 'lock')) return;
   const march = Math.floor(clock * 14);
   ctx.save();
-  // The strike lane: a broad red band from its jaws down to the fighter, brighter as the lock closes, with chevrons
-  // marching down it.
+  // The strike lane: a broad red band from its jaws, with chevrons.
   const pts = [[w.x, w.y + 60], ...strikeLine(run)];
   const half = 46;
   ctx.globalAlpha = 0.3 + 0.4 * w.lock;
@@ -130,7 +128,6 @@ export function drawRunScene(ctx, run, o = {}) {
   const clock = o.clock ?? run.t;
   ctx.save();
   if (run.shake > 0) ctx.translate(Math.round(Math.sin(clock * 91) * run.shake * 0.6), Math.round(Math.cos(clock * 77) * run.shake * 0.6));
-  // In play the sector's sky is held darker in the middle, so the ships and the fire stand out.
   drawSpace(ctx, clock, true, run.zone);
   const ship = run.ship;
   if (!o.hideShip) speedStreaks(ctx, ship.heat, clock);
@@ -154,12 +151,9 @@ export function drawRunScene(ctx, run, o = {}) {
   // A hot fighter lights the aliens near it from below.
   const glow = ship.heat >= 3 && !o.hideShip ? ship.heat / 8 : 0;
   for (const e of run.enemies) {
-    // A hit jolts it upward for a moment (drawn only; it is hit where it stands).
-    // Warping in or out, it fades, with a flash of light where it appears.
     const warp = warpOf(e);
     if (warp <= 0) continue;
     if (warp < 1 && e.state === 'enter') bloom(ctx, e.x, e.y, 70, '#c0a0ff', (1 - warp) * 0.8);
-    // A diver streaks: a fading trail of light behind it, along its flight.
     const v = Math.hypot(e.vx ?? 0, e.vy ?? 0);
     if (e.state === 'dive' && v > 50) {
       const len = Math.max(70, Math.min(180, v * 0.4)), ux = e.vx / v, uy = e.vy / v;
@@ -189,11 +183,8 @@ export function drawRunScene(ctx, run, o = {}) {
 
   if (!o.hideShip) {
     if (ship.ventT > 0) drawVent(ctx, ship.x, SHIP.y - 6, VENT.fieldR, ship.ventT / VENT.fieldFor, clock);
-    // Running hot, the fighter blazes: a halo of its own heat round it.
     if (ship.heat >= 5) bloom(ctx, ship.x, SHIP.y, 80 + 12 * ship.heat, '#ff8a20', 0.2 + 0.08 * (ship.heat - 5));
     drawShip(ctx, ship.x, SHIP.y, { t: clock, heat: ship.heat, bank: ship.bank, blink: ship.inv > 0 && !run.over });
-    // The multiplier rides beside the fighter, where the player is looking: it marks the player.
-    // It takes the side no heat core is on, and waits unseen while cores pass on both sides.
     const spot = run.over ? null : labelSpot(run);
     if (spot) {
       const hot = ship.heat >= 5;
@@ -214,7 +205,7 @@ export function drawRunScene(ctx, run, o = {}) {
   if (!o.hideShip) drawMessages(ctx, run, clock);
 }
 
-/** The colours of the messages: what to do, what it gains, what it costs; the popups by what earned them. */
+/** The colours of the messages. */
 export const TONE = { act: ['#ffffff', '#ffe070'], gain: ['#e8fff6', '#3dffb4'], cost: '#ff6a7a', hunter: ['#ffffff', '#ffd040'], heat: ['#e8fff6', '#3dffb4'], bank: ['#ffffff', '#40f0ff'], close: '#ffffff', hurt: '#ff4a5a', vent: '#a0f8ff' };
 
 /** The call to act (one at a time) and the popups, each where placeMessages put it. */

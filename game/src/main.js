@@ -92,7 +92,6 @@ function render() {
     drawSpace(ctx, app.clock);
     drawTitle(ctx, app.demo, app.clock);
   } else {
-    // At game over the story picture shows the fighter, so the frozen scene behind it leaves it out, and the panel.
     const over = app.mode === 'over';
     drawRunScene(ctx, app.run, { clock: app.clock, hideShip: over });
     if (!over) drawPanel(ctx, app.run, app.clock);
@@ -100,9 +99,7 @@ function render() {
   }
 }
 
-// Frame timing: the script time to step and draw each frame (avg), and the time between frames as the player gets
-// them (gap). If frames come slower than 50 a second over two seconds of play, the lighter setting (no soft shadows)
-// switches on by itself.
+// Frame timing (avg script time, gap between frames); under 50 fps for 2 s switches on the lighter setting.
 const perf = { avg: 0, gap: 16.7, frames: 0, low: QUALITY };
 window.__perf = perf;
 let warm = false;

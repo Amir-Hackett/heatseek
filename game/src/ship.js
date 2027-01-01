@@ -32,8 +32,7 @@ export function flyShip(ship, input, dt) {
   ship.hotT = Math.max(0, ship.hotT - dt);
 }
 
-/** The cannon fires by itself, twin bolts from the wing roots: the player only steers. Heat makes it fire faster,
- *  and from x6 a third, heavy bolt flies up the middle. */
+/** The cannon fires by itself: twin bolts, faster when hot, a third from x6. */
 export function autoFireCannon(run, dt) {
   const ship = run.ship;
   ship.fireCd -= dt;

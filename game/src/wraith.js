@@ -1,6 +1,4 @@
-// The Wraith locks on: the hunter that heat calls in. It warns, drops in over the fighter, locks its eyes on, fixes
-// its lane, then strikes straight down it. ↓ (vent) before the strike breaks the lock; leaving the lane dodges it;
-// enough fire while it is locked on brings it down. Pure and seeded.
+// The Wraith: warns, locks on, fixes its lane, strikes down it. Venting breaks the lock. Pure and seeded.
 import { WRAITH, SHIP, W, H, ZONES } from './rules.js';
 import { hitFrame, wraithMood } from './hulls.js';
 
@@ -16,7 +14,6 @@ export function wraithStirs(run, dt) {
   if (dark) run.blackoutWraith = true;
   run.wraithMet = true;
   const x = Math.max(140, Math.min(W - 140, run.ship.x));
-  // It arrives whole, below the panel: it materialises just above its post and settles onto it.
   run.wraith = { state: 'warn', t: 0, x, y: WRAITH.top - WRAITH.rise, vx: 0, vy: 0, hp: WRAITH.hp + run.zone * 2, flash: 0, fed: 0, lock: 0, turn: 0, turnT: 0, path: [] };
   run.events.push('siren');
 }
@@ -44,7 +41,6 @@ export function moveWraith(run, dt) {
     w.lock = 0.6 * p;
     if (w.t >= WRAITH.warn) { w.state = 'lock'; w.t = 0; run.events.push('lock'); }
   } else if (w.state === 'lock') {
-    // It tracks the fighter, then for the last `commit` seconds holds its lane: the lane it will strike down.
     if (!committed(w)) w.x += (clampX(ship.x) - w.x) * Math.min(1, 4 * dt);
     w.y = WRAITH.top + Math.sin(w.t * 30) * 2;
     w.lock = 0.6 + 0.4 * Math.min(1, w.t / WRAITH.lock);
@@ -74,8 +70,7 @@ export function moveWraith(run, dt) {
   if (want !== w.turn && w.turnT <= 0) { w.turn += Math.sign(want - w.turn); w.turnT = 0.07; }
 }
 
-/** The box the Wraith fills now (its hull as drawn, with a margin for its glow), or null when it is not hunting
- *  (`even` also gives it while it pulls back, when its face is still there to keep clear). */
+/** The box the Wraith fills now, or null (`even`: also while it pulls back). */
 export function wraithBox(w, even = false) {
   if (!w || (w.state === 'retreat' && !even)) return null;
   const f = hitFrame('wraith', w.turn ?? 0, wraithMood(w));

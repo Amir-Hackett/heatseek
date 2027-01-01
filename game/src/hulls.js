@@ -1,7 +1,4 @@
-// Hulls: every ship as smooth outlines: the same outlines the art fills and the hit test reads, so a hit is exactly
-// what is drawn. Pure (no DOM). Outlines are written as control points (half of a symmetric shape, mirrored) and
-// smoothed by corner cutting; a point with a third value 1 stays a sharp corner (a fang, a horn, a wingtip). The shape
-// helpers (smooth, mirror, sym, flip, fang) are at the end of the file.
+// Hulls: every ship as smooth outlines, the same ones the art fills and the hit test reads (a hit is what is drawn).
 
 // ---- The Wraith: a face. Units: about 300 wide and 280 tall, centred on the bridge of its nose. ----
 
@@ -14,7 +11,7 @@ export const WRAITH_MOODS = {
   feed: { open: 0.9, squint: 8 },
 };
 
-/** The mood a Wraith wears now: hunting as it comes, locked on, striking, hurt when hit, feeding when it has struck. */
+/** The mood a Wraith wears now. */
 export function wraithMood(w) {
   if (!w) return 'hunt';
   if (w.fed > 0) return 'feed';
@@ -24,7 +21,7 @@ export function wraithMood(w) {
   return 'hunt';
 }
 
-/** The Wraith's parts for a mood: head, the open mouth (maw), lower jaw, and the fangs top and bottom. */
+/** The Wraith's parts for a mood. */
 export function wraithParts(mood = 'hunt') {
   const open = (WRAITH_MOODS[mood] ?? WRAITH_MOODS.hunt).open;
   const drop = 34 * open;
@@ -49,7 +46,7 @@ export function wraithParts(mood = 'hunt') {
   return { head, maw, jaw, upper, lower, drop };
 }
 
-/** The right eye (the left mirrors it): a long slanted blade, inner corner low, aimed down at its prey. */
+/** The right eye: a slanted blade. */
 export const WRAITH_EYE = smooth([[10, -14, 1], [40, -38], [96, -60, 1], [74, -24], [38, -6]], 3);
 /** The brow over each eye: a heavy ridge angled down to the middle, the scowl. */
 export const WRAITH_BROW = smooth([[2, -28, 1], [52, -60], [104, -80, 1], [108, -62], [56, -46], [12, -18, 1]], 2);
@@ -67,14 +64,14 @@ export const FIGHTER_CANOPY = sym([[0, -46], [6, -36], [6, -18], [0, -12]], 3);
 
 // ---- The horde. Each faces down the screen, at the fighter. ----
 
-/** Stalker: a red manta, wings swept back, a forked tail, one great eye over a thin grin of teeth. */
+/** Stalker: a red manta. */
 export const STALKER = {
   hull: sym([[0, -30], [10, -44], [18, -64, 1], [20, -38], [26, -22], [48, -30], [80, -46, 1], [66, -14], [42, 12], [24, 30], [10, 42], [0, 46, 1]], 3),
   eyes: [{ x: 0, y: 14, poly: smooth([[-20, 14, 1], [-8, 2], [8, 2], [20, 14, 1], [8, 24], [-8, 24]], 2), reach: 6 }],
   seams: [[[22, -14], [62, -22]], [[-22, -14], [-62, -22]], [[18, 4], [46, -2]], [[-18, 4], [-46, -2]]],
 };
 
-/** Husk: a squat armoured pod, plated shell, a magenta slit eye with a white pupil, a jagged mouth that drips. */
+/** Husk: an armoured pod. */
 export const HUSK = {
   hull: sym([[0, -54], [32, -50], [56, -30], [62, 0], [54, 28], [32, 48], [12, 56], [0, 58]], 3),
   eyes: [{ x: 0, y: 4, poly: smooth([[-42, 6, 1], [-20, -6], [20, -6], [42, 6, 1], [20, 14], [-20, 14]], 2), reach: 18 }],
@@ -82,7 +79,7 @@ export const HUSK = {
   plates: [[[-50, -22], [50, -22]], [[-30, -48], [-40, -24]], [[30, -48], [40, -24]], [[0, -54], [0, -22]]],
 };
 
-/** Lancer: a white spearhead pointed at the fighter, swept violet fins, a red visor with a burning pupil. */
+/** Lancer: a white spearhead. */
 export const LANCER = {
   hull: sym([[0, -46], [12, -42], [18, -16], [20, 8], [14, 36], [0, 66, 1]], 3),
   fins: smooth(mirror([[0, -30], [20, -30], [56, -58, 1], [46, -20], [20, 10], [0, 10]]), 2),
@@ -91,9 +88,9 @@ export const LANCER = {
 
 export const ALIENS = { stalker: STALKER, husk: HUSK, lancer: LANCER };
 
-/** Px per unit in play: the fighter about 120 px wide (its hit core about 36), each alien about 130, the Wraith 340. */
+/** Px per unit in play. */
 export const SCALE = { fighter: 0.88, wraith: 1.13, stalker: 0.76, husk: 0.98, lancer: 1.06 };
-/** A tilt step's turn in radians: divers bank into their swoop up to 3 steps; the Wraith leans a little. */
+/** A tilt step's turn in radians. */
 export const TILT = { alien: 0.2, wraith: 0.05, fighter: 0.06 };
 
 /** The outlines that make up a ship's silhouette, in units (the fighter's hit silhouette is its core only). */
@@ -114,8 +111,7 @@ export function placed(poly, angle, s) {
   return poly.map(([x, y]) => [(x * c - y * n) * s, (x * n + y * c) * s]);
 }
 
-/** The hit cells of a set of outlines (px, about the origin) on a grid of `grid` px: a cell is solid when its centre
- *  is inside any outline. Merged into rectangles, the shape maskGap tests. */
+/** The hit cells of outlines on a `grid` px grid, merged into rectangles. */
 export function rasterize(polys, grid = 2) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of polys) for (const [x, y] of p) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
@@ -137,7 +133,6 @@ export function rasterize(polys, grid = 2) {
       }
     }
   }
-  // Runs along each row; runs repeated over following rows become one taller rectangle.
   const rects = [];
   let open = new Map();
   for (let r = 0; r <= rows; r++) {
@@ -167,7 +162,7 @@ export function turnOf(kind, step) {
   return step * (kind === 'wraith' ? TILT.wraith : kind.startsWith('fighter') ? TILT.fighter : TILT.alien);
 }
 
-/** The hit frame of a ship at a tilt step (and, for the Wraith, a mood): exactly the outlines the art fills. */
+/** The hit frame of a ship at a tilt step (and mood). */
 export function hitFrame(kind, step = 0, mood = 'hunt') {
   const k = `${kind}${step}${kind === 'wraith' ? mood : ''}`;
   let f = frames.get(k);
@@ -188,7 +183,7 @@ export function alienFrame(e) {
 
 // ---- Fire: small solid shapes, in px. ----
 const capsule = (w, h) => smooth([[-w / 2, -h / 2, 1], [w / 2, -h / 2, 1], [w / 2, h / 2, 1], [-w / 2, h / 2, 1]], 0);
-/** Enemy plasma: a red spike pointing down. Acid: a fat drop. The fighter's bolts: slim capsules. */
+/** Plasma spike, acid drop, the fighter's bolts. */
 export const FIRE = {
   bolt: capsule(6, 22),
   heavy: capsule(10, 28),
@@ -204,11 +199,9 @@ export function hazardSprite(h) {
 }
 
 /**
- * The gap between two framed shapes placed at (ax, ay) and (bx, by): the distance between their nearest cells, or,
- * when cells overlap or touch, zero or less. A hit is a gap of 0 or less.
+ * The gap between two placed frames' nearest cells: a hit is 0 or less.
  */
 export function maskGap(a, ax, ay, b, bx, by, limit = Infinity) {
-  // Far apart: the gap between the frames' boxes is a lower bound and is enough to answer.
   const box = Math.max(Math.abs(ax - bx) - (a.w + b.w) / 2, Math.abs(ay - by) - (a.h + b.h) / 2);
   if (box > limit) return box;
   let best = Infinity;
@@ -223,9 +216,9 @@ export function maskGap(a, ax, ay, b, bx, by, limit = Infinity) {
   return best;
 }
 
-// ---- Shape helpers (function declarations, so the outlines above can use them as the module loads). ----
+// ---- Shape helpers (declarations, hoisted for the outlines above). ----
 
-/** Corner cutting (Chaikin), keeping sharp points: a few rounds turn a control polygon into a smooth outline. */
+/** Corner cutting (Chaikin), keeping sharp points. */
 export function smooth(pts, rounds = 3) {
   let p = pts;
   for (let k = 0; k < rounds; k++) {
@@ -241,7 +234,7 @@ export function smooth(pts, rounds = 3) {
   return p;
 }
 
-/** A symmetric outline from its right half (listed from the top of the centre line round to its bottom). */
+/** A symmetric outline from its right half. */
 export function mirror(half) {
   return [...half, ...half.slice(1, -1).reverse().map(([x, y, s]) => [-x, y, s])];
 }
