@@ -285,6 +285,6 @@ export const DIST = { fighter: 40, wraith: 60, stalker: 34, husk: 30, lancer: 32
  *  banks only; the Wraith, heavy, leans a little and holds its face up to the camera. */
 export function poseFor(kind, step) {
   if (kind === 'fighter' || kind === 'core') return { roll: step * 0.24 };
-  if (kind === 'wraith') return { yaw: step * 0.06, roll: step * 0.1 };
+  if (kind === 'wraith') { const q = Math.sign(step); return { yaw: q * 0.12, roll: q * 0.2 }; }
   return { yaw: step * 0.2, roll: step * 0.3 };
 }

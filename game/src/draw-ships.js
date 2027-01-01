@@ -51,6 +51,7 @@ function artOf(key, make) {
 /** A ship in play by kind, tilt step and look: heat for the fighter, jaw rows (0..7) for the Wraith, 'L' for an
  *  alien locked on. */
 export function playArt(kind, step = 0, look = 0) {
+  if (kind === 'wraith') step = Math.sign(step);
   return artOf(`${kind}|${step}|${look}`, () => {
     const pose = poseFor(kind, step);
     if (kind === 'fighter') return bake(modelFor('fighter'), fighterPal(look), pose, SCALE.fighter, DIST.fighter);
@@ -265,7 +266,7 @@ export function drawBlasts(ctx, blasts) {
 const queue = [];
 for (const h of [0, 2, 4, 6, 8]) queue.push(['fighter', 0, h]);
 for (const k of ['stalker', 'husk', 'lancer']) for (const l of ['U', 'L']) queue.push([k, 0, l]);
-for (let j = 0; j <= 7; j++) queue.push(['wraith', 0, j]);
+for (const s of [0, -1, 1]) for (let j = 1; j <= 7; j++) queue.push(['wraith', s, j]);
 for (const s of [-1, 1, -2, 2, -3, 3]) {
   for (const h of [0, 4, 8]) queue.push(['fighter', s, h]);
   for (const k of ['stalker', 'husk', 'lancer']) queue.push([k, s, 'U'], [k, s, 'L']);

@@ -54,7 +54,9 @@ export function bake(model, pal, pose, s, D) {
   for (const f of faces) for (const p of f.pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
   const pad = Math.ceil(12 + s * 2.5);
   const ox = pad - x0, oy = pad - y0, w = x1 - x0 + 2 * pad, h = y1 - y0 + 2 * pad;
-  const [crisp, glow, rim, shade, bloom] = [0, 0, 0, 0, 0].map(() => canvas(w * RES, h * RES));
+  const [crisp, glow, edge] = [0, 0, 0].map(() => canvas(w * RES, h * RES));
+  // The bloom and the shadow are blurred anyway: kept at half a pixel per px, a sixteenth of the memory.
+  const [shade, bloom] = [0, 0].map(() => canvas(w / 2, h / 2));
   const g = crisp.getContext('2d'), gg = glow.getContext('2d');
   for (const c of [g, gg]) c.setTransform(RES, 0, 0, RES, ox * RES, oy * RES);
   const field = glowField(model, pal);
@@ -115,16 +117,20 @@ export function bake(model, pal, pose, s, D) {
       gg.fill();
     }
   }
-  edges(crisp, rim, pal.edge);
+  edges(crisp, edge, pal.edge);
+  // The rim mask is drawn at 1 px per px anyway: kept at that size.
+  const rim = canvas(w, h);
+  rim.getContext('2d').drawImage(edge, 0, 0, rim.width, rim.height);
   const bg = bloom.getContext('2d');
-  bg.filter = `blur(${Math.max(4, s * 1.3) * RES}px)`;
-  bg.drawImage(glow, 0, 0);
-  bg.drawImage(glow, 0, 0);
-  bg.filter = `blur(${Math.max(1.5, s * 0.35) * RES}px)`;
-  bg.drawImage(glow, 0, 0);
+  const bw = bloom.width, bh = bloom.height;
+  bg.filter = `blur(${Math.max(4, s * 1.3) / 2}px)`;
+  bg.drawImage(glow, 0, 0, bw, bh);
+  bg.drawImage(glow, 0, 0, bw, bh);
+  bg.filter = `blur(${Math.max(1.5, s * 0.35) / 2}px)`;
+  bg.drawImage(glow, 0, 0, bw, bh);
   const sg = shade.getContext('2d');
-  sg.filter = `blur(${Math.max(3, s * 0.8) * RES}px) brightness(0)`;
-  sg.drawImage(crisp, 0, 0);
+  sg.filter = `blur(${Math.max(3, s * 0.8) / 2}px) brightness(0)`;
+  sg.drawImage(crisp, 0, 0, bw, bh);
   return { crisp, bloom, rim, shade, ox, oy, w, h, tints: new Map() };
 }
 
@@ -158,6 +164,8 @@ function edges(cv, rim, edge) {
 function tint(art, colour) {
   let c = art.tints.get(colour);
   if (!c) {
+    // One tint at a time (the sky's colour changes only between sectors).
+    art.tints.clear();
     c = canvas(art.rim.width, art.rim.height);
     const g = c.getContext('2d');
     g.drawImage(art.rim, 0, 0);
