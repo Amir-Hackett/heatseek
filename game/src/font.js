@@ -83,6 +83,11 @@ export function textWidth(text, size, weight = 0.2, wide = 1.2) {
   return w;
 }
 
+/** The largest size, up to `size`, at which a line of text fits in `room` px. */
+export function fitSize(text, size, room, weight = 0.2, wide = 1.2) {
+  return Math.min(size, (size * room) / textWidth(text, size, weight, wide));
+}
+
 /** The box a line of text fills when drawn at (x, y) with an alignment: {x0, y0, x1, y1}, its outline included. */
 export function textBox(text, x, y, size, align = 'left', weight = 0.2, wide = 1.2) {
   const w = textWidth(text, size, weight, wide);

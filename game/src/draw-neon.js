@@ -1,7 +1,7 @@
 // The neon painter: smooth solid shapes with a dark outline, a light side and a dark side, a rim of a second colour
 // and a gloss; glow from inside; heavy lettering with depth. Art is painted large, once, to offscreen canvases and
 // drawn scaled down, so edges stay crisp. Every outline is drawn inside its shape, so what is solid is the hull.
-import { glyph, metrics, textWidth } from './font.js';
+import { glyph, metrics, textWidth, fitSize } from './font.js';
 
 /** A blank offscreen canvas. */
 export function canvas(w, h) {
@@ -194,4 +194,4 @@ export function letterRuns(g, runs, x, y, size, o = {}) {
   return total;
 }
 
-export { textWidth };
+export { textWidth, fitSize };

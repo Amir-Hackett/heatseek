@@ -157,7 +157,8 @@ export function placeMessages(run) {
     for (const dy of [0, -34, 34, -68, 68, -102, 102, -136, -170]) {
       const y = p.y + dy;
       const b = { x0: x - w2, y0: y - h2, x1: x + w2, y1: y + h2 };
-      if (!busy.some((q) => overlaps(b, q))) { spot = { p, x, y, size, box: b }; break; }
+      const onScreen = b.y0 >= PANEL_H + 4 && b.y1 <= H - 56;
+      if (onScreen && !busy.some((q) => overlaps(b, q))) { spot = { p, x, y, size, box: b }; break; }
     }
     if (spot) { out.popups.push(spot); busy.push(spot.box); }
   }

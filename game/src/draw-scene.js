@@ -91,7 +91,6 @@ export function drawLock(ctx, run, clock) {
 /** The whole live scene from a run. `hideShip` leaves out the fighter and its bolts (the title's demo). */
 export function drawRunScene(ctx, run, o = {}) {
   const clock = o.clock ?? run.t;
-  const blackout = run.zone === 3;
   ctx.save();
   if (run.shake > 0) ctx.translate(Math.round(Math.sin(clock * 91) * run.shake * 0.6), Math.round(Math.cos(clock * 77) * run.shake * 0.6));
   // In play the sector's sky is held darker in the middle, so the ships and the fire stand out.

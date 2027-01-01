@@ -1,7 +1,7 @@
 // The cabinet screens: the title (one frightening moment of the rule) and the game over (the story of the run).
 import { W, H, ZONES, HUNTERS, RUN_SECONDS, heatMultiplier } from './rules.js';
 import { rankFor } from './heat-score.js';
-import { letter, letterRuns, textWidth, bloom } from './draw-neon.js';
+import { letter, letterRuns, textWidth, fitSize, bloom } from './draw-neon.js';
 import { closeUp, drawArt, drawFlames } from './draw-cast.js';
 import { num } from './draw-panel.js';
 import { skyFor } from './draw-scene.js';
@@ -102,12 +102,12 @@ export function drawGameOver(ctx, run, clock) {
 
   const x = 700;
   const head = won ? 'YOU SURVIVED' : 'SIGNAL LOST';
-  letter(ctx, head, x, 62, Math.min(40, 40 * 440 / textWidth(head, 40, 0.24)), { fill: won ? HOT : COLD_RED, depth: [3, 5, won ? '#7a0828' : '#4a0010'], glow: won ? 'rgba(255,90,30,0.8)' : 'rgba(255,40,80,0.7)', glowBlur: 16, slant: 0.1, weight: 0.24, align: 'center' });
-  letter(ctx, run.cause, x, 112, 17, { fill: '#ffffff', align: 'center', wide: 1.05 });
+  letter(ctx, head, x, 62, fitSize(head, 40, 440, 0.24), { fill: won ? HOT : COLD_RED, depth: [3, 5, won ? '#7a0828' : '#4a0010'], glow: won ? 'rgba(255,90,30,0.8)' : 'rgba(255,40,80,0.7)', glowBlur: 16, slant: 0.1, weight: 0.24, align: 'center' });
+  letter(ctx, run.cause, x, 112, fitSize(run.cause, 17, 440, 0.2, 1.05), { fill: '#ffffff', align: 'center', wide: 1.05 });
 
   letter(ctx, 'FINAL SCORE', x, 158, 14, { fill: '#7af6ff', ink: null, align: 'center' });
   const score = num(run.score);
-  const big = Math.min(64, 64 * 430 / textWidth(score, 64, 0.22, 1.05));
+  const big = fitSize(score, 64, 430, 0.22, 1.05);
   letter(ctx, score, x, 212, big, { fill: ['#ffffff', '#ffe070'], glow: 'rgba(255,220,120,0.6)', glowBlur: 18, weight: 0.22, wide: 1.05, align: 'center' });
 
   const rank = rankFor(run.score);
@@ -130,7 +130,7 @@ export function drawGameOver(ctx, run, clock) {
     ctx.fillStyle = '#05010c';
     ctx.beginPath(); ctx.roundRect(cx - 68, 362, 136, 72, 10); ctx.fill();
     ctx.restore();
-    const vs = Math.min(28, 28 * 120 / textWidth(v, 28));
+    const vs = fitSize(v, 28, 120);
     letter(ctx, v, cx, 390, vs, { fill: i === 2 && run.newBest ? ['#ffffff', '#3dffb4'] : '#ffffff', align: 'center' });
     letter(ctx, l, cx, 420, 12, { fill: '#7af6ff', ink: null, align: 'center' });
   });
