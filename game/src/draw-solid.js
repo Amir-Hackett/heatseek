@@ -217,7 +217,7 @@ vec3 shade(vec3 p, vec3 n, vec3 v, float m) {
     // The fighter's hull: cold steel, or white-hot from within (crumpled: scorched, with fire in the cracks).
     vec3 alb = mix(vec3(0.5, 0.55, 0.65), vec3(0.6, 0.35, 0.2), uHeat);
     float sp = pow(max(dot(n, H), 0.0), 40.0) * dif;
-    col = alb * (keyC * dif + 0.1) * ao + sp * 0.8 + alb * fire * 1.5 + hotColour(0.35 + 0.6 * (1.0 - fres)) * uHeat * (0.9 + 1.2 * fres);
+    col = alb * (keyC * dif + 0.1) * ao * (1.0 - 0.6 * uHeat) + sp * 0.8 + alb * fire * 1.5 + hotColour(pow(1.0 - fres, 2.5)) * uHeat * (1.0 + 1.3 * fres);
     if (uCrumple > 0.0) {
       // Crumpled: scorched dark metal, glossy where it is bent, with a net of cracks burning through it.
       vec3 ps = tr(uShipRot) * (p - uShipPos) / uShipScale;
