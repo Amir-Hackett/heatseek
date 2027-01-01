@@ -2,6 +2,7 @@
 import { HUNTERS, WRAITH, ZONES, SURVIVOR_BONUS, VENT, HEARTS, MAX_HEAT, SHIP, W, H, heatMultiplier } from './rules.js';
 import { textWidth } from './font.js';
 import { wraithBox } from './wraith.js';
+import { alienFrame } from './hulls.js';
 
 /** Points for downing an alien: its worth times the heat multiplier (times two in Blackout), double for divers. */
 export function scoreHunter(run, e) {
@@ -77,6 +78,12 @@ export function keepOut(run) {
   if (!run.over) boxes.push({ x0: run.ship.x - 170, y0: SHIP.y - 76, x1: run.ship.x + 170, y1: H });
   const f = wraithBox(run.wraith);
   if (f) boxes.push(f);
+  // Every alien's face in the sky (its drawn hull, a little inside its box: the eyes and the mouth).
+  for (const e of run.enemies) {
+    if (e.y < PANEL_H - 40 || e.y > H + 40) continue;
+    const a = alienFrame(e);
+    boxes.push({ x0: e.x - a.w * 0.4, y0: e.y - a.h * 0.4, x1: e.x + a.w * 0.4, y1: e.y + a.h * 0.4 });
+  }
   return boxes;
 }
 /** The panel's height along the top of the screen. */
