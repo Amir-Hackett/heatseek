@@ -11,8 +11,8 @@ import { bakeSolid, drawSolid, project, solidsOn, worldOf } from './draw-solid.j
 const CAM = { pos: [0, 0, 7], tgt: [0, 0, 0], fov: 0.62 };
 export const SCENES = {
   // The instant before the bite: the Wraith lunges down-left, jaws closing on the white-hot fighter's tail.
-  title: { cam: CAM, head: { pos: [1.75, 0.6, -0.6], yaw: -0.95, pitch: 0.3, roll: 0.12, scale: 1.85, jaw: 0.72, squint: 0.7, fire: 1.3 },
-    ship: { pos: [-0.55, -0.62, 2.1], yaw: -0.72, pitch: 0.4, roll: 0.55, scale: 1.05, heat: 1 } },
+  title: { cam: CAM, head: { pos: [2.75, 0.35, -0.8], yaw: -1.45, pitch: 0.12, roll: 0.05, scale: 1.75, jaw: 0.18, squint: 0.7, fire: 1.3 },
+    ship: { yaw: -2.5, pitch: 1.0, roll: 0.5, scale: 1.9, heat: 1 }, held: [0, -0.3, 0.72], tip: [-0.72, -0.03, -0.42] },
   // Seized: jaws shut on the crumpled fighter, still bright and sparking, the eyes gleeful.
   fed: { cam: CAM, head: { pos: [-1.85, 0.3, 0], yaw: 0.6, pitch: 0.15, roll: -0.05, scale: 1.5, jaw: 0.14, squint: -0.3, glee: 1, fire: 1.2, look: [0, 0, 1] },
     ship: { yaw: Math.PI / 2 + 0.2, pitch: 0.15, roll: Math.PI / 2 - 0.45, scale: 1.0, heat: 0.5, crumple: 0.6 }, held: [0.05, -0.3, 0.92] },
@@ -23,8 +23,12 @@ export const SCENES = {
   sore: { cam: CAM, head: { pos: [-1.65, -0.45, 0], yaw: 0.55, pitch: -0.3, roll: 0.12, scale: 1.5, jaw: 0.65, squint: 1, hurt: 1, fire: 1.1 },
     ship: { pos: [-0.35, 1.45, -0.6], yaw: 0.35, pitch: -1.15, roll: 0.3, scale: 0.55, heat: 1 } },
 };
-// A fighter held in the jaws: placed at a point of the head (its own units).
-for (const s of Object.values(SCENES)) if (s.held) s.ship.pos = worldOf(s.head, s.held);
+// A fighter held in the jaws: its point `tip` (own units) placed at the head's point `held`.
+export function place(s) {
+  const a = worldOf(s.head, s.held), b = worldOf({ ...s.ship, pos: [0, 0, 0] }, s.tip ?? [0, 0, 0]);
+  s.ship.pos = a.map((v, i) => v - b[i]);
+}
+for (const s of Object.values(SCENES)) if (s.held) place(s);
 const HEAD_BOX = [[-1.2, 1.2], [-1.9, 1.1], [-2.1, 1.25]];
 const SHIP_BOX = [[-0.85, 0.85], [-0.3, 0.35], [-0.7, 0.85]];
 /** The frame px box a part of a scene can cover, from its corners, padded and kept on screen. */
@@ -48,7 +52,11 @@ function solidScene(name) {
   const look = ship ? [(ship[0] - mouth[0]) / 300, -(ship[1] - mouth[1]) / 300, 1] : [0, 0, 1];
   const sc = { ...s, head: { look, ...s.head } };
   // A fighter held in the teeth is rendered with the head, so the teeth close round it.
-  if (s.held) return { head: bakeSolid(name, sc, 'both', boxOf(sc, 'head')), ship: null, P, mouth, at: ship };
+  if (s.held) {
+    const a = boxOf(sc, 'head'), b = boxOf(sc, 'ship'), x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]);
+    const box = [x, y, Math.max(a[0] + a[2], b[0] + b[2]) - x, Math.max(a[1] + a[3], b[1] + b[3]) - y];
+    return { head: bakeSolid(name, sc, 'both', box), ship: null, P, mouth, at: ship };
+  }
   return {
     head: bakeSolid(name, sc, 'head', boxOf(sc, 'head')),
     ship: s.ship ? bakeSolid(name, sc, 'ship', boxOf(sc, 'ship')) : null,
@@ -121,7 +129,7 @@ function streaks(ctx, ang, clock, n = 46, col = '140,220,255') {
 }
 
 /** A flame from a tail point back along a line, white at the root, and sparks flying where it meets teeth. */
-function flameTrail(ctx, tx, ty, ex, ey, clock, sparks = 40) {
+function flameTrail(ctx, tx, ty, ex, ey, clock, sparks = 40, thick = 1) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
@@ -129,7 +137,7 @@ function flameTrail(ctx, tx, ty, ex, ey, clock, sparks = 40) {
   fl.addColorStop(0, 'rgba(255,255,240,1)'); fl.addColorStop(0.3, 'rgba(255,200,80,0.9)'); fl.addColorStop(1, 'rgba(255,60,20,0)');
   ctx.strokeStyle = fl;
   const f = 1 + 0.08 * Math.sin(clock * 37);
-  for (const [wd, al] of [[46, 0.35], [26, 0.7], [11, 1]]) { ctx.globalAlpha = al; ctx.lineWidth = wd * f; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(ex, ey); ctx.stroke(); }
+  for (const [wd, al] of [[46, 0.35], [26, 0.7], [11, 1]]) { ctx.globalAlpha = al; ctx.lineWidth = wd * f * thick; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(ex, ey); ctx.stroke(); }
   ctx.globalAlpha = 1;
   for (let i = 0; i < sparks; i++) {
     const k = (((i * 37) % 100) / 100 + clock * 1.7) % 1, a = i * 2.4;
@@ -154,11 +162,11 @@ function lockBrackets(ctx, x, y, r, clock) {
   ctx.restore();
 }
 
-/** The title's two lines of rule, in heavy type with the key words in colour. */
+/** The rule in two short heavy lines, one colour each, and the length of a run. */
 function ruleLines(ctx, x, y, size, align = 'left') {
-  const o = { weight: 0.25, align };
-  letterRuns(ctx, [['HOT', '#ff8a1a'], ['SCORES', '#ffe070'], ['MORE', '#ffe070'], ['-', '#ffffff'], ['AND', '#ffffff'], ['BRINGS', '#ffffff'], ['THE', '#ffffff'], ['WRAITH', '#4ae8f0']], x, y, size, o);
-  letterRuns(ctx, [['↓', '#ffe070'], ['VENTS', '#ffe070'], ['THE', '#ffffff'], ['HEAT', '#ff8a1a'], ['AND', '#ffffff'], ['CASHES', '#ffe070'], ['IT', '#ffffff'], ['IN', '#ffffff']], x, y + size * 1.9, size, o);
+  const o = { weight: 0.26, align };
+  letter(ctx, 'FLY HOT, SCORE MORE', x, y, size, { ...o, fill: ['#ffffff', '#ff9a2a'] });
+  letter(ctx, '↓ CASH IN BEFORE IT BITES', x, y + size * 1.8, size, { ...o, fill: ['#ffffff', '#5af0ff'] });
 }
 
 /** The solid title, or false without WebGL. */
@@ -170,25 +178,27 @@ function solidTitle(ctx, clock) {
   const sky = ctx.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, '#050918'); sky.addColorStop(0.6, '#0a1030'); sky.addColorStop(1, '#140a2c');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-  const [hx, hy] = S.P('head', [0.15, 0.6, -0.8]);
-  bloom(ctx, hx, hy, 440, '#1a8aff', 0.6);
-  bloom(ctx, hx, hy, 190, '#bff4ff', 0.6);
-  const tail = S.P('ship', [0, 0, -0.62]), nose = S.P('ship', [0, 0, 0.8]);
-  streaks(ctx, Math.atan2(nose[1] - S.mouth[1], nose[0] - S.mouth[0]), clock);
-  drawSolid(ctx, S.head, 0, creep);
-  flameTrail(ctx, tail[0], tail[1] + bob, S.mouth[0] + (tail[0] - S.mouth[0]) * 0.05, S.mouth[1] + creep, clock);
-  bloom(ctx, S.at[0], S.at[1] + bob, 170, '#ff9a30', 0.55);
-  bloom(ctx, tail[0], tail[1] + bob, 90, '#fff0c0', 0.8);
-  drawSolid(ctx, S.ship, 0, bob);
-  // White-hot: the fighter's own light, added over it once more.
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.2;
-  drawSolid(ctx, S.ship, 0, bob);
-  ctx.restore();
-  lockBrackets(ctx, S.at[0], S.at[1] + bob, Math.hypot(nose[0] - tail[0], nose[1] - tail[1]) * 0.4, clock);
+  // A nebula glowing behind the head, so its outline reads at any size.
+  const [hx, hy] = S.P('head', [0.2, 0.5, -0.6]);
+  bloom(ctx, hx, hy, 470, '#a020ff', 0.75);
+  bloom(ctx, hx + 40, hy - 30, 240, '#ff40c0', 0.5);
+  bloom(ctx, 180, 560, 420, '#1a5aff', 0.4);
+  const bite = S.P('head', SCENES.title.held);
+  const e1 = S.P('ship', [0.15, 0, -0.75]), e2 = S.P('ship', [-0.15, 0, -0.75]), nose = S.P('ship', [0, 0, 1]);
+  streaks(ctx, Math.atan2(nose[1] - bite[1], nose[0] - bite[0]), clock);
+  drawSolid(ctx, S.head);
+  // Both engines at full burn, pulling away; sparks fan from the torn wingtip.
+  for (const e of [e1, e2]) flameTrail(ctx, e[0], e[1], e[0] + (e[0] - nose[0]) * 0.5, e[1] + (e[1] - nose[1]) * 0.5, clock, 0, 0.5);
+  sparkSpray(ctx, bite[0], bite[1], clock, 40, 120, 4);
+  bloom(ctx, bite[0], bite[1], 60, '#fff0c0', 0.8);
+  // The eye burns.
+  const eye = S.P('head', [-0.26, 0.15, 0.56]);
+  bloom(ctx, eye[0], eye[1], 60, '#ff9a20', 0.7);
 
-  logo(ctx, 34, 72, 78);
-  button(ctx, 'PRESS ← → TO FLY', 34, 262, clock, 'left', 18);
-  ruleLines(ctx, 34, 536, 19);
+  logo(ctx, 34, 66, 72);
+  letter(ctx, '60 SECONDS', 38, 218, 15, { fill: '#ffe070', weight: 0.24, wide: 1.3 });
+  button(ctx, 'PRESS ← → TO FLY', 34, 272, clock, 'left', 17);
+  ruleLines(ctx, 930, 512, 22, 'right');
   return true;
 }
 
