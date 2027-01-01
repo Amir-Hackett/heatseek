@@ -6,10 +6,10 @@ export const RUN_SECONDS = 60;
 
 // The four sectors: each adds a new kind of hunter or a new rule, not only more speed.
 export const ZONES = [
-  { name: 'THE RIM', short: 'RIM', from: 0, sparkEvery: 1.4, diveEvery: 3.0, divers: 1, pace: 0.85, scoreX: 1 },
+  { name: 'THE RIM', short: 'RIM', from: 0, sparkEvery: 1.4, diveEvery: 2.6, divers: 1, pace: 0.85, scoreX: 1 },
   { name: 'NEBULA', short: 'NEBULA', from: 20, sparkEvery: 1.1, diveEvery: 2.2, divers: 1, pace: 0.95, scoreX: 1 },
   { name: 'DEEP VOID', short: 'DEEP VOID', from: 40, sparkEvery: 0.9, diveEvery: 1.8, divers: 1, pace: 1.08, scoreX: 1 },
-  { name: 'BLACKOUT', short: 'BLACKOUT', from: 50, sparkEvery: 0.48, diveEvery: 1.2, divers: 2, pace: 1.22, scoreX: 2 },
+  { name: 'BLACKOUT', short: 'BLACKOUT', from: 50, sparkEvery: 0.34, diveEvery: 1.2, divers: 2, pace: 1.22, scoreX: 2 },
 ];
 
 // The aliens in the formation. Hits are tested against their drawn hulls (hulls.js); r is their rough reach, used
@@ -55,10 +55,10 @@ export const CLOSE_CALL_PX = 24;
 export const HUNGER_PER_HEAT = 0.08;
 export const SURVIVOR_BONUS = 1000;
 
-// Horde layout: 4 columns by 2 ranks of large ships with open lanes between them, swaying as one and leaning toward
+// Horde layout: 3 columns by 2 ranks of large ships (never more than 6 aliens in the sky) with open lanes between them, swaying as one and leaning toward
 // the fighter (follow, px/s), lower the hotter it runs (sink px per heat). Empty slots refill every `refill` seconds;
 // the ranks make way for the Wraith while it hunts. Nothing dives before `calm` seconds.
-export const HORDE = { cols: 4, rows: 2, dx: 200, dy: 128, top: 150, sway: 40, follow: 140, sink: 9, refill: 1, calm: 5 };
+export const HORDE = { cols: 3, rows: 2, dx: 240, dy: 128, top: 150, sway: 40, follow: 140, sink: 9, refill: 1, calm: 5 };
 
 /** The zone in force at a run time t (seconds). */
 export function zoneAt(t) {

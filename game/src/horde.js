@@ -141,8 +141,9 @@ function diveStep(run, e, dt, pace, slot) {
       if (e.t >= down + up) { e.state = 'hold'; e.t = 0; }
     }
   } else {
-    // The lancer shows its lane first (the warning line), slides over it, then lunges straight down.
-    const warn = 0.8;
+    // The lancer shows its lane first (the warning line), slides over it, then lunges straight down; in Blackout it
+    // shows it for less time.
+    const warn = run.zone === 3 ? 0.55 : 0.8;
     if (e.t < warn) {
       e.x = e.ex + (e.lane - e.ex) * ease(e.t / (warn * 0.6));
       e.y = e.ey + Math.sin(e.t * 40) * 3;
@@ -203,7 +204,7 @@ export function huntShip(run, dt) {
   // A fighter that sits still is easy prey: after 1.5 s in one place, the ranks take aim at it.
   run.stillT = Math.abs(run.ship.x - (run.stillX ?? run.ship.x)) < 2 ? (run.stillT ?? 0) + dt : 0;
   run.stillX = run.ship.x;
-  const camped = run.stillT > 1.5 ? 0.6 : 0;
+  const camped = run.stillT > 1.5 ? 0.85 : 0;
   run.sparkClock -= dt * hunger;
   if (run.sparkClock <= 0) {
     run.sparkClock += zone.sparkEvery;
