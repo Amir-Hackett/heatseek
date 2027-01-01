@@ -1,7 +1,8 @@
-// The cast, painted once per look at twice size; the eyes are drawn live, on the fighter.
-import { SCALE, WRAITH_MOODS, wraithParts, wraithMood, WRAITH_EYE, WRAITH_BROW, WRAITH_PUPIL, WRAITH_CHEEK,
-  FIGHTER_HULL, FIGHTER_CANOPY, ALIENS, FIRE, flip, turnOf } from './hulls.js';
+// The cast, baked once per look at twice size (the fighter and Wraith solid, else painted); aliens' eyes drawn live.
+import { SCALE, WRAITH_MOODS, wraithParts, wraithMood, WRAITH_EYE, WRAITH_BROW, WRAITH_PUPIL,
+  FIGHTER_HULL, FIGHTER_CANOPY, ALIENS, FIRE, flip, turnOf, hitFrame } from './hulls.js';
 import { canvas, trace, paintBody, glowing, bloom } from './draw-neon.js';
+import { renderSolid, solidsOn } from './draw-solid.js';
 
 const RES = 2;
 /** Weak machines: no soft glow on the fire. */
@@ -35,35 +36,19 @@ export const CORE_INK = '#3dffb4';
 
 // ---- Painters, in units (the canvas is already scaled) ----
 
-/** The fighter (`burnt`: the wreck, black and cracked with fire). */
-function paintFighter(g, heat, burnt = false) {
-  const P = burnt ? { light: '#6a5a6a', base: '#2a1e2a', dark: '#0a0408', rim: '#ff7a20', ink: '#050002', ow: 3, gloss: 0.2 } : { ...fighterPaint(heat), ow: 3, gloss: 0.7 };
-  paintBody(g, FIGHTER_HULL, P);
-  if (burnt) {
-    glowing(g, '#ff6a10', 10, () => {
-      g.strokeStyle = '#ffb040'; g.lineWidth = 2.5; g.lineCap = 'round'; g.lineJoin = 'round';
-      for (const crack of [[[-50, 20], [-34, 12], [-28, 22], [-12, 8]], [[44, 18], [30, 6], [18, 14]], [[-4, -40], [4, -20], [-2, 0], [6, 20]]]) {
-        g.beginPath(); g.moveTo(...crack[0]); for (const p of crack.slice(1)) g.lineTo(...p); g.stroke();
-      }
-    });
-    paintBody(g, FIGHTER_CANOPY, { light: '#4a3a3a', base: '#1a0a0a', dark: '#000000', ink: '#000000', ow: 2, shade: 0.15 });
-    return;
-  }
+/** The painted fighter (the fallback without WebGL). */
+function paintFighter(g, heat) {
+  paintBody(g, FIGHTER_HULL, { ...fighterPaint(heat), ow: 3, gloss: 0.7 });
   g.lineCap = 'round';
   // The core light along the spine: the part of the fighter that fire must touch.
   glowing(g, heat >= 5 ? '#ffffff' : '#7af6ff', 8, () => {
     g.strokeStyle = heat >= 5 ? '#ffffff' : '#c8fcff'; g.lineWidth = 3.5;
     g.beginPath(); g.moveTo(0, -38); g.lineTo(0, 36); g.stroke();
   });
-  for (const sx of [-1, 1]) {
-    g.strokeStyle = heat >= 4 ? '#fff6c0' : '#9af8ff'; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(sx * 20, -4); g.lineTo(sx * 60, 22); g.stroke();
-    glowing(g, heat >= 4 ? '#ffb040' : '#40c0ff', 10, () => { g.fillStyle = heat >= 4 ? '#fff4d0' : '#a0e8ff'; g.beginPath(); g.ellipse(sx * 19, 44, 5, 3, 0, 0, 7); g.fill(); });
-  }
   paintBody(g, FIGHTER_CANOPY, { light: '#9ae8ff', base: '#0a3a6a', dark: '#020818', rim: '#ffffff', ink: '#020818', ow: 2, shade: 0.15, gloss: 0.8 });
 }
 
-/** The Wraith's face in a mood (`o.under`: lit from; `o.look`: pupils baked in). */
+/** The painted Wraith's face in a mood (the fallback without WebGL), `o.look`: where its pupils look. */
 export function paintWraith(g, mood = 'hunt', o = {}) {
   const P = wraithParts(mood);
   const W = WRAITH_PAINT;
@@ -79,17 +64,6 @@ export function paintWraith(g, mood = 'hunt', o = {}) {
   g.save(); trace(g, P.maw); g.clip(); g.lineWidth = 6; g.strokeStyle = W.ink; g.stroke(); g.restore();
   for (const f of [...P.lower, ...P.upper]) paintBody(g, f, { light: '#ffffff', base: '#ffe6d0', dark: '#a0607a', ow: 1.6, shade: 0.12, rim: '#ffb0e0', rw: 1 });
   paintBody(g, P.head, { ...W, ow: 3.5, gloss: 0.5, rw: 2.5 });
-  const plate = { light: W.brow[0], base: W.base, dark: W.dark, rim: W.brow[3], ink: W.ink, ow: 2, rw: 1.5, gloss: 0.4 };
-  paintBody(g, WRAITH_CHEEK, plate);
-  paintBody(g, flip(WRAITH_CHEEK), plate);
-  g.lineCap = 'round';
-  g.strokeStyle = W.ink; g.lineWidth = 4.5;
-  for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(sx * 8, 22); g.lineTo(sx * 18, 34); g.stroke(); }
-  g.beginPath(); g.moveTo(0, -96); g.lineTo(0, -30); g.stroke();
-  g.strokeStyle = W.brow[3]; g.lineWidth = 1.5;
-  g.beginPath(); g.moveTo(-3, -90); g.lineTo(-3, -32); g.stroke();
-  g.lineWidth = 2.5;
-  g.beginPath(); g.moveTo(-62, 42); g.quadraticCurveTo(0, 62, 62, 42); g.stroke();
   // The eyes: white-hot blades burning from inside (hurt: they flare white).
   for (const sx of [-1, 1]) {
     const eye = sx > 0 ? WRAITH_EYE : flip(WRAITH_EYE);
@@ -98,19 +72,11 @@ export function paintWraith(g, mood = 'hunt', o = {}) {
     g.fillStyle = gr;
     glowing(g, mood === 'lock' || mood === 'strike' ? '#ff4a20' : '#ffb020', 24, () => { trace(g, eye); g.fill(); });
     g.save(); trace(g, eye); g.clip(); g.lineWidth = 5; g.strokeStyle = W.ink; g.stroke(); g.restore();
-    if (o.look) pupil(g, 'wraith', sx, o.look, mood);
+    if (o.look) pupil(g, 'wraith', sx, o.look);
     const brow = sx > 0 ? WRAITH_BROW : flip(WRAITH_BROW);
     g.save(); g.translate(0, squint);
     paintBody(g, brow, { light: W.brow[0], base: W.brow[1], dark: W.brow[2], rim: W.brow[3], ink: W.ink, rimDir: [0, -1], ow: 2.5, rw: 2 });
     g.restore();
-  }
-  if (o.under) {
-    g.globalCompositeOperation = 'source-atop';
-    const ul = g.createRadialGradient(o.under[0], o.under[1], 10, o.under[0], o.under[1], 150);
-    ul.addColorStop(0, 'rgba(255,210,140,0.75)'); ul.addColorStop(0.45, 'rgba(255,120,40,0.35)'); ul.addColorStop(1, 'rgba(255,60,20,0)');
-    g.fillStyle = ul;
-    g.fillRect(-160, -130, 320, 320);
-    g.globalCompositeOperation = 'source-over';
   }
 }
 
@@ -163,24 +129,16 @@ function paintAlien(g, kind, locked) {
 }
 
 /** A pupil, in units: offset toward `look` (a unit vector in the ship's frame, scaled 0..1). */
-function pupil(g, kind, sx, look, mood) {
+function pupil(g, kind, sx, look) {
   if (kind === 'wraith') {
-    const eye = sx > 0 ? WRAITH_EYE : flip(WRAITH_EYE);
-    const brow = sx > 0 ? WRAITH_BROW : flip(WRAITH_BROW);
-    const squint = (WRAITH_MOODS[mood] ?? WRAITH_MOODS.hunt).squint;
+    // Baked under the brow, which is painted over it.
     g.save();
-    trace(g, eye); g.clip();
-    // Never over the brow: clip out the brow as it sits in this mood.
-    g.beginPath(); g.rect(-200, -200, 400, 400);
-    g.moveTo(brow[0][0], brow[0][1] + squint);
-    for (let i = 1; i < brow.length; i++) g.lineTo(brow[i][0], brow[i][1] + squint);
-    g.closePath(); g.clip('evenodd');
+    trace(g, sx > 0 ? WRAITH_EYE : flip(WRAITH_EYE)); g.clip();
     const px = sx * WRAITH_PUPIL.x + look[0] * WRAITH_PUPIL.reach, py = WRAITH_PUPIL.y + look[1] * 7;
-    const wide = mood === 'strike' ? 1.5 : mood === 'lock' ? 0.7 : 1;
     g.fillStyle = '#b00018';
-    g.beginPath(); g.ellipse(px, py, 6 * wide, 15, sx * 0.35, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(px, py, 6, 15, sx * 0.35, 0, 7); g.fill();
     g.fillStyle = '#1a0004';
-    g.beginPath(); g.ellipse(px, py, 2.6 * wide, 12, sx * 0.35, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(px, py, 2.6, 12, sx * 0.35, 0, 7); g.fill();
     g.restore();
     return;
   }
@@ -216,23 +174,49 @@ function artOf(key, s, ubox, paint) {
   return a;
 }
 
-const BOX = { fighter: [-80, -82, 80, 60], wraith: [-160, -124, 160, 190], stalker: [-90, -74, 90, 56], husk: [-70, -64, 70, 66], lancer: [-66, -66, 66, 74] };
+const BOX = { fighter: [-80, -82, 80, 60], wraith: [-160, -124, 160, 196], stalker: [-90, -74, 90, 56], husk: [-70, -64, 70, 66], lancer: [-66, -66, 66, 74] };
 /** Heat looks are painted at 5 levels. */
 export const heatLook = (h) => (h <= 0 ? 0 : h <= 2 ? 2 : h <= 4 ? 4 : h <= 6 ? 6 : 8);
 
-/** A ship's art in play, by kind and look. */
+/** Model units per painted unit, and the model's placement, for the solids in play. */
+export const SOLID_FIT = { fighter: { S: 76, y: 0 }, wraith: { S: 132, y: -0.125, pitch: 0.2, jaw: 0.8, rim: 1 } };
+/** The solid fighter or the Wraith's head (lit from below, neck hidden) in a look, over the painted art's box at its
+ *  scale, near-orthographic; null without WebGL. */
+function solidArt(kind, look) {
+  const s = SCALE[kind], B = BOX[kind], F = SOLID_FIT[kind];
+  const cx = (B[0] + B[2]) / 2 / F.S, cy = -(B[1] + B[3]) / 2 / F.S;
+  const cam = { pos: [cx, cy, 25], tgt: [cx, cy, 0], fov: 2 * Math.atan((B[3] - B[1]) / F.S / 50) };
+  const m = WRAITH_MOODS[look];
+  const sc = kind === 'fighter' ? { cam, rimK: 1, ship: { pos: [0, F.y, 0], pitch: 0.2 - Math.PI / 2, roll: Math.PI, scale: 1, heat: look / 8, burn: 0 } }
+    : { cam, rimK: F.rim, key: [0, -0.6, 0.8], head: { pos: [0, F.y, 0], pitch: F.pitch, scale: 1, jaw: m.open * F.jaw, squint: m.squint / 8, glee: look === 'feed' ? 1 : 0, hurt: look === 'hurt' ? 1 : 0, look: [0, -0.6, 1], neck: 0 } };
+  const c = renderSolid(sc, (B[2] - B[0]) * s * RES, (B[3] - B[1]) * s * RES);
+  return c && { c, ox: -B[0] * s, oy: -B[1] * s, w: c.width / RES, h: c.height / RES, solid: true };
+}
+
+/** A ship's art in play, by kind and look: solid where WebGL allows, else painted. */
 export function playArt(kind, look) {
   const s = SCALE[kind];
+  if ((kind === 'fighter' || kind === 'wraith') && solidsOn()) {
+    const k = `s${kind}${look}`;
+    if (!arts.has(k)) arts.set(k, solidArt(kind, look));
+    if (arts.get(k)) return arts.get(k);
+  }
   if (kind === 'fighter') return artOf(`f${look}`, s, BOX.fighter, (g) => paintFighter(g, look));
-  if (kind === 'wraith') return artOf(`w${look}`, s, BOX.wraith, (g) => paintWraith(g, look));
+  // The painted face, filled to and clipped by the hit cells of the solid's silhouette: hit as drawn here too.
+  if (kind === 'wraith') {
+    return artOf(`w${look}`, s, BOX.wraith, (g) => {
+      g.beginPath();
+      for (const r of hitFrame('wraith', 0, look).rects) g.rect(r[0] / s, r[1] / s, (r[2] - r[0]) / s, (r[3] - r[1]) / s);
+      g.clip(); g.fillStyle = WRAITH_PAINT.dark; g.fill(); paintWraith(g, look, { look: [0, 1] });
+    });
+  }
   return artOf(`${kind}${look}`, s, BOX[kind], (g) => paintAlien(g, kind, look === 'L'));
 }
 
 /** A close-up: a ship painted at its own scale, with options (the title's and the game over's). */
 export function closeUp(key, kind, s, o = {}) {
   if (kind === 'wraith') return artOf(`cw${key}`, s, BOX.wraith, (g) => paintWraith(g, o.mood ?? 'strike', o));
-  if (kind === 'fighter') return artOf(`cf${key}`, s, BOX.fighter, (g) => paintFighter(g, o.heat ?? 8, o.burnt));
-  return artOf(`c${kind}${key}`, s, BOX[kind], (g) => paintAlien(g, kind, !!o.locked));
+  return artOf(`cf${key}`, s, BOX.fighter, (g) => paintFighter(g, o.heat ?? 8));
 }
 
 /** Draw an art at (x, y), turned by `angle`, at `k` times its size. */
@@ -261,22 +245,24 @@ function drawEyes(ctx, kind, x, y, angle, s, look, mood) {
   ctx.translate(x, y);
   ctx.rotate(angle);
   ctx.scale(s, s);
-  if (kind === 'wraith') { pupil(ctx, 'wraith', 1, look, mood); pupil(ctx, 'wraith', -1, look, mood); } else pupil(ctx, kind, 1, look);
+  pupil(ctx, kind, 1, look);
   ctx.restore();
 }
 
 // ---- Drawing the live scene ----
 
+/** The fighter is drawn this much bigger than its hit core's scale: only the core is hit (a wing's graze is forgiven). */
+export const SHIP_K = 1.35;
 /** The fighter: its heat glow, its engines' fire, the hull, blinking while it recovers from a hit. */
 export function drawShip(ctx, x, y, o = {}) {
   const heat = o.heat ?? 0;
   const t = o.t ?? 0;
-  const s = SCALE.fighter;
+  const k = SHIP_K, s = SCALE.fighter * k;
   if (heat > 0) bloom(ctx, x, y, 70 + heat * 9, heat >= 5 ? '#ff7a20' : '#ff4ad8', 0.2 + heat * 0.05);
   const angle = turnOf('fighter', o.bank ?? 0);
   drawFlames(ctx, x, y, s, heat, t, angle);
   const blink = o.blink && Math.floor(t * 12) % 2 === 0;
-  drawArt(ctx, playArt('fighter', heatLook(heat)), x, y, { angle, alpha: blink ? 0.45 : 1 });
+  drawArt(ctx, playArt('fighter', heatLook(heat)), x, y, { angle, alpha: blink ? 0.45 : 1, k });
 }
 
 /** Engine fire, longer and whiter the hotter it runs. */
@@ -322,11 +308,6 @@ export function drawWraith(ctx, w, o = {}) {
   const alpha = o.alpha ?? 1;
   bloom(ctx, w.x, w.y - 20, 230, mood === 'lock' || mood === 'strike' ? '#ff2a6a' : '#7a20ff', 0.35 * alpha);
   drawArt(ctx, playArt('wraith', mood), w.x, w.y, { angle, alpha });
-  const look = o.target ? lookAt(w.x, w.y, angle, o.target[0], o.target[1]) : [0, 1];
-  ctx.save();
-  ctx.globalAlpha *= alpha;
-  drawEyes(ctx, 'wraith', w.x, w.y, angle, SCALE.wraith, look, mood);
-  ctx.restore();
 }
 
 /** The fighter's bolts (hot: gold). */
@@ -439,21 +420,22 @@ export function drawParticles(ctx, parts) {
   ctx.restore();
 }
 
-/** A kill's blast: a white flash and a spreading ring. */
+/** A kill's blast: a hard, short flash with a few rays (no ring: the alien's hull pieces fly on as sparks). */
 export function drawBlasts(ctx, blasts) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const b of blasts) {
-    const p = b.t / b.life, k = 1 - p;
-    const flash = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * (0.5 + 0.5 * p));
-    flash.addColorStop(0, `rgba(255,255,255,${k})`); flash.addColorStop(0.35, `rgba(255,200,90,${0.8 * k})`); flash.addColorStop(1, 'rgba(255,80,30,0)');
+    const p = b.t / b.life, k = Math.max(0, 1 - 1.8 * p);
+    const flash = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 0.55);
+    flash.addColorStop(0, `rgba(255,255,255,${k})`); flash.addColorStop(0.3, `rgba(255,210,110,${0.9 * k})`); flash.addColorStop(1, 'rgba(255,80,30,0)');
     ctx.fillStyle = flash;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill();
-    ctx.globalAlpha = k;
-    ctx.strokeStyle = ALIEN_PAINT[b.kind]?.rim ?? '#ffd040';
-    ctx.lineWidth = 2 + 6 * k;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (0.3 + 0.9 * p), 0, 7); ctx.stroke();
-    ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.55, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(255,240,200,${k})`;
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.047 + b.x, r0 = b.r * 0.15, r1 = b.r * (0.35 + 0.5 * p);
+      ctx.beginPath(); ctx.moveTo(b.x + Math.cos(a) * r0, b.y + Math.sin(a) * r0); ctx.lineTo(b.x + Math.cos(a) * r1, b.y + Math.sin(a) * r1); ctx.stroke();
+    }
   }
   ctx.restore();
 }

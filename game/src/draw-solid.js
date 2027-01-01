@@ -1,14 +1,14 @@
-// Solid models: the Wraith's head and the fighter as distance fields, ray-marched in WebGL and baked once. Near-black
-// armour, a cold key light, a teal rim, the throat's furnace; gunsight pupils. Without WebGL: null (painted art).
+// Solid models: the Wraith's head and the fighter as distance fields, ray-marched in WebGL and baked once: a teal
+// hide, a furnace throat, a fighter that glows. Without WebGL: null (painted art).
 
 const FRAG = `
 precision highp float;
-uniform vec2 uRes, uFull, uOff;
+uniform vec2 uFull, uOff;
 uniform vec3 uCamPos, uCamTgt; uniform float uFov;
 uniform mat3 uHeadRot; uniform vec3 uHeadPos; uniform float uHeadScale, uHeadOn;
-uniform float uJaw, uSquint, uFire, uGlee, uHurt; uniform vec3 uLook;
+uniform float uJaw, uSquint, uFire, uGlee, uHurt, uNeck; uniform vec3 uLook;
 uniform mat3 uShipRot; uniform vec3 uShipPos; uniform float uShipScale, uShipOn, uHeat, uCrumple;
-uniform vec3 uKey, uRim; uniform float uRimK;
+uniform vec3 uKey, uRim, uFireP; uniform float uRimK, uFireK;
 
 mat3 tr(mat3 m) { return mat3(m[0][0], m[1][0], m[2][0], m[0][1], m[1][1], m[2][1], m[0][2], m[1][2], m[2][2]); }
 float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
@@ -16,7 +16,6 @@ float sdE(vec3 p, vec3 r) { float k0 = length(p / r); float k1 = length(p / (r *
 float sdRC(vec3 p, vec3 a, vec3 b, float r1, float r2) {
   vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h) - mix(r1, r2, h);
 }
-float sdBox(vec3 p, vec3 b) { vec3 q = abs(p) - b; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0); }
 
 // The lower jaw swings down about its hinge between the cheek plates.
 vec3 jawFrame(vec3 p) {
@@ -35,11 +34,16 @@ vec3 eyeFrame(vec3 q) {
   float c = cos(a), s = sin(a);
   return vec3(c * e.x + s * e.y, -s * e.x + c * e.y, e.z);
 }
+// A horn segment: tapered, ringed with ridges.
+float horn(vec3 p, vec3 a, vec3 b, float r1, float r2) {
+  vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * h) - mix(r1, r2, h) * (1.0 - 0.09 * abs(sin(h * 12.0)));
+}
 vec2 headMap(vec3 p) {
   vec3 q = vec3(abs(p.x), p.y, p.z);
   float sq = uSquint;
-  float skull = sdE(p - vec3(0.0, 0.12, -0.12), vec3(0.55, 0.44, 0.58));
-  float brow = sdRC(q, vec3(0.02, 0.2 - 0.05 * sq, 0.66), vec3(0.56, 0.36 + 0.03 * sq, 0.3), 0.085, 0.06);
+  float skull = sdE(p - vec3(0.0, 0.12, -0.12), vec3(0.55, 0.44, 0.58)) + 0.006 * sin(p.x * 23.0 + sin(p.y * 17.0)) * sin(p.y * 19.0 + sin(p.z * 13.0)) * sin(p.z * 21.0);
+  float brow = sdRC(q, vec3(0.02, 0.21 - 0.05 * sq, 0.68), vec3(0.58, 0.38 + 0.03 * sq, 0.3), 0.11, 0.075);
   float snout = sdE(p - vec3(0.0, -0.07, 0.5), vec3(0.29, 0.17, 0.58));
   float ridge = sdRC(p, vec3(0.0, 0.06, 1.0), vec3(0.0, 0.46, 0.1), 0.04, 0.07);
   float cheek = sdE(q - vec3(0.46, -0.2, 0.02), vec3(0.18, 0.24, 0.3));
@@ -48,36 +52,39 @@ vec2 headMap(vec3 p) {
   a = smin(a, ridge, 0.05);
   a = smin(a, cheek, 0.08);
   a = max(a, -sdRC(q, vec3(0.06, 0.03, 1.03), vec3(0.11, 0.04, 0.95), 0.018, 0.012));
-  // The neck, in ringed armour.
+  // The neck, in overlapping plates; the jaw muscle over the hinge.
   vec3 na = vec3(0.0, -0.15, -0.36), nb = vec3(0.0, -1.25, -1.5);
   float t = clamp(dot(p - na, nb - na) / dot(nb - na, nb - na), 0.0, 1.0);
-  float neck = sdRC(p, na, nb, 0.33, 0.5) + 0.025 * smoothstep(0.2, 0.9, sin(t * 16.0));
-  a = smin(a, neck, 0.14);
-  float plate = sdBox(q - vec3(0.55, -0.2, -0.02), vec3(0.035, 0.14, 0.17)) - 0.025;
-  a = smin(a, plate, 0.04);
+  if (uNeck > 0.5) a = smin(a, sdRC(p, na, nb, 0.33, 0.5) - 0.035 * fract(t * 6.0 + 0.3), 0.12);
+  a = smin(a, sdE(q - vec3(0.43, -0.24, -0.08), vec3(0.12, 0.18, 0.24)), 0.12);
   vec3 ef = eyeFrame(q);
-  a = max(a, -sdE(ef, vec3(0.19, 0.09, 0.11)));
+  a = max(a, -sdE(ef, vec3(0.2, 0.1, 0.12)));
   // The palate, hollowed under the muzzle.
   float cut = sdE(p - vec3(0.0, -0.26, 0.46), vec3(0.25, 0.1, 0.57));
   vec2 r = vec2(max(a, -cut), (-cut > a) ? 2.0 : 0.0);
   // Horns swept back (hurt: the right one broken), and the crest.
   float br = uHurt * step(0.0, p.x);
-  float horn = min(sdRC(q, vec3(0.32, 0.32, -0.02), vec3(0.82, 0.58, -0.44), 0.12, 0.07), sdRC(q, vec3(0.82, 0.58, -0.44), mix(vec3(1.05, 1.0, -1.0), vec3(0.9, 0.7, -0.6), br), 0.07, 0.006 + 0.05 * br));
-  float crest = sdRC(p, vec3(0.0, 0.48, -0.08), vec3(0.0, 0.98, -0.66), 0.1, 0.008);
-  float hc = min(horn, crest);
-  if (hc < r.x) r = vec2(smin(r.x, hc, 0.05), 4.0);
+  vec3 h1 = vec3(0.6, 0.5, -0.3), h2 = vec3(0.86, 0.66, -0.72), h3 = mix(vec3(0.98, 0.62, -1.18), h2, 0.6 * br);
+  float hn = smin(horn(q, vec3(0.3, 0.28, 0.02), h1, 0.14, 0.105), horn(q, h1, h2, 0.105, 0.065), 0.04);
+  hn = smin(hn, horn(q, h2, h3, 0.065, 0.004 + 0.04 * br), 0.03);
+  float crest = horn(p, vec3(0.0, 0.46, -0.06), vec3(0.0, 0.9, -0.7), 0.1, 0.006);
+  float hc = min(hn, crest);
+  float grown = smin(r.x, hc, 0.09);
+  if (grown < r.x - 0.002) r = vec2(grown, hc < r.x ? 4.0 : r.y);
   // The eyes (gleeful: the lower lid rises to a crescent).
-  float eye = sdE(ef + vec3(0.0, 0.0, 0.025), vec3(0.165, 0.066, 0.07));
+  float eye = sdE(ef + vec3(0.0, 0.0, 0.04), vec3(0.18, 0.08, 0.075));
   if (uGlee > 0.0) eye = max(eye, -sdE(ef - vec3(0.0, -0.1, 0.0), vec3(0.25, 0.1 * uGlee, 0.3)));
   if (eye < r.x) r = vec2(eye, 3.0);
-  float throat = sdE(p - vec3(0.0, -0.3, -0.05), vec3(0.19, 0.08 + 0.1 * uJaw, 0.16));
+  float throat = sdE(p - vec3(0.0, -0.32, 0.02), vec3(0.23, 0.08 + 0.17 * uJaw, 0.2));
   if (throat < r.x) r = vec2(throat, 2.0);
-  // Upper teeth rooted in the gum; the third is a long fang.
-  for (int i = 0; i < 6; i++) {
-    float f = 0.15 + float(i) * 0.27;
+  // Upper teeth rooted in a red gum line; the second is a long fang.
+  float gum = max(abs(sdE(p - vec3(0.0, -0.19, 0.44), vec3(0.23, 0.07, 0.56))) - 0.03, p.y + 0.15);
+  if (gum < r.x) r = vec2(gum, 2.0);
+  for (int i = 0; i < 5; i++) {
+    float f = 0.2 + float(i) * 0.33;
     vec3 b = vec3(0.225 * sin(f), -0.2, 0.46 + 0.53 * cos(f));
-    float len = (i == 2) ? 0.27 : 0.13 - 0.012 * float(i);
-    float tooth = sdRC(q, b, b + vec3(-0.012, -len, -0.03), 0.033, 0.003);
+    float len = (i == 1) ? 0.32 : 0.17 - 0.015 * float(i);
+    float tooth = sdRC(q, b, b + vec3(-0.015, -len, 0.02 - 0.04 * len), 0.058, 0.004);
     if (tooth < r.x) r = vec2(tooth, 1.0);
   }
   // The lower jaw, hinged at the cheeks, with its own gum and teeth.
@@ -89,38 +96,47 @@ vec2 headMap(vec3 p) {
   float jcut = sdE(pj - vec3(0.0, -0.27, 0.44), vec3(0.27, 0.08, 0.54));
   float jw = max(jaw, -jcut);
   if (jw < r.x) r = vec2(jw, (-jcut > jaw) ? 2.0 : 0.0);
-  for (int i = 0; i < 6; i++) {
-    float f = 0.25 + float(i) * 0.27;
+  for (int i = 0; i < 4; i++) {
+    float f = 0.36 + float(i) * 0.36;
     vec3 b = vec3(0.215 * sin(f), -0.29, 0.44 + 0.5 * cos(f));
-    float len = (i == 1) ? 0.21 : 0.11 - 0.008 * float(i);
-    float tooth = sdRC(qj, b, b + vec3(-0.01, len, -0.025), 0.03, 0.003);
+    float len = (i == 0) ? 0.23 : 0.12 - 0.01 * float(i);
+    float tooth = sdRC(qj, b, b + vec3(-0.012, len * 1.15, 0.01), 0.052, 0.004);
     if (tooth < r.x) r = vec2(tooth, 1.0);
   }
   return r;
 }
 
-vec2 shipMap(vec3 p) {
-  if (uCrumple > 0.0) {
-    p += uCrumple * 0.05 * vec3(sin(p.z * 13.0 + p.x * 7.0), sin(p.x * 11.0 + 2.0), sin(p.y * 17.0 + p.z * 5.0));
-    p.y += uCrumple * 0.5 * p.x * abs(p.x);
-  }
-  float fus = sdRC(p, vec3(0.0, 0.0, -0.55), vec3(0.0, 0.0, 0.8), 0.19, 0.015);
-  float pod = sdRC(vec3(abs(p.x), p.y, p.z), vec3(0.2, -0.02, -0.55), vec3(0.2, -0.02, 0.05), 0.085, 0.06);
-  fus = smin(fus, pod, 0.06);
-  vec3 w = vec3(abs(p.x), p.y, p.z);
-  w.z += w.x * 0.75;
-  float span = clamp(w.x / 0.78, 0.0, 1.0);
-  float wing = sdBox(w - vec3(0.42, -0.02, -0.12 - 0.05 * span), vec3(0.42, 0.028 * (1.0 - 0.6 * span), 0.24 * (1.0 - 0.7 * span))) - 0.015;
-  vec2 r = vec2(smin(fus, wing, 0.05), 5.0);
-  float fin = sdBox(p - vec3(0.0, 0.14, -0.42), vec3(0.012, 0.12, 0.12)) - 0.008;
-  r.x = smin(r.x, fin, 0.03);
-  float can = sdE(p - vec3(0.0, 0.11, 0.2), vec3(0.075, 0.06, 0.2));
+// The fighter, nose along +z: a long nose, swept wings, a canopy on top, twin engines under twin tails.
+vec2 hull(vec3 p) {
+  vec3 q = vec3(abs(p.x), p.y, p.z);
+  float a = smin(sdE(p - vec3(0.0, 0.0, 0.15), vec3(0.12, 0.1, 0.95)), sdRC(q, vec3(0.15, -0.01, -0.68), vec3(0.1, 0.0, 0.2), 0.085, 0.055), 0.08);
+  float t = clamp((q.x - 0.1) / 0.72, 0.0, 1.0);
+  float w2 = max(max((q.z - mix(0.3, -0.36, t)) * 0.74, mix(-0.52, -0.5, t) - q.z), q.x - 0.82);
+  a = smin(a, max(w2, abs(p.y + 0.02 + 0.04 * t) - 0.03 * (1.0 - 0.6 * t)) - 0.008, 0.04);
+  vec3 f = q - vec3(0.17, 0.05, -0.52);
+  f.xy = vec2(f.x * 0.94 - f.y * 0.34, f.x * 0.34 + f.y * 0.94);
+  float ft = clamp(f.y / 0.26, 0.0, 1.0);
+  a = smin(a, max(max(abs(f.x) - 0.012, max(-f.y, f.y - 0.26)), max((f.z - mix(0.1, -0.1, ft)) * 0.8, mix(-0.2, -0.22, ft) - f.z)) - 0.006, 0.03);
+  vec2 r = vec2(a, 5.0);
+  float can = sdE(p - vec3(0.0, 0.095, 0.42), vec3(0.06, 0.065, 0.22));
   if (can < r.x) r = vec2(can, 6.0);
-  float eng = sdE(vec3(abs(p.x), p.y, p.z) - vec3(0.2, -0.02, -0.6), vec3(0.07, 0.07, 0.04));
-  if (eng < r.x) r = vec2(eng, 7.0);
-  // The crumple bends space, so its distances are only bounds: step shorter through it.
-  r.x /= 1.0 + 3.5 * uCrumple;
+  float noz = sdE(q - vec3(0.15, -0.01, -0.73), vec3(0.06, 0.06, 0.03));
+  if (noz < r.x) r = vec2(noz, 7.0);
   return r;
+}
+vec2 shipMap(vec3 p) {
+  if (uCrumple <= 0.0) return hull(p);
+  // Snapped in two behind the canopy, the nose half kicked up and twisted; the break burns (material 7).
+  float k = uCrumple, jag = 0.03 * sin(p.x * 40.0) * sin(p.y * 30.0);
+  vec3 f = p - vec3(0.06, 0.1, 0.12) * k - vec3(0.0, 0.0, 0.12);
+  float c = cos(0.7 * k), s = sin(0.7 * k);
+  f = vec3(c * f.x + s * f.y, -s * f.x + c * f.y, f.z);
+  f.yz = vec2(f.y * cos(0.5 * k) - f.z * sin(0.5 * k), f.y * sin(0.5 * k) + f.z * cos(0.5 * k)) + vec2(0.0, 0.12);
+  vec2 a = hull(f), b = hull(p);
+  float ca = 0.12 - f.z + jag, cb = p.z - 0.12 + jag;
+  a = vec2(max(a.x, ca), ca > a.x ? 7.0 : a.y);
+  b = vec2(max(b.x, cb), cb > b.x ? 7.0 : b.y);
+  return a.x < b.x ? a : b;
 }
 
 vec2 map(vec3 p) {
@@ -167,63 +183,66 @@ vec3 shade(vec3 p, vec3 n, vec3 v, float m) {
   vec3 H = normalize(L + v);
   float ao = occlusion(p, n);
   float fres = 1.0 - max(dot(n, v), 0.0);
-  float rim = smoothstep(0.6, 0.78, fres) * uRimK;
-  // The furnace light, shadowed, falling on teeth, jaw and fighter.
+  float rim = smoothstep(0.45, 0.85, fres) * uRimK;
+  // The furnace light, shadowed, falling on teeth, jaw and fighter; and the fighter's engines, the key light.
   vec3 fp = furnace();
   vec3 fl = fp - p; float fd = length(fl); fl /= fd;
   float fdif = max(dot(n, fl), 0.0);
   if (fdif > 0.0 && uHeadOn > 0.5) fdif *= shadow(p + n * 0.004, fl, fd - 0.02);
   vec3 fire = hotColour(0.3) * uFire * 2.4 * fdif / (1.0 + fd * fd * 9.0 / (uHeadScale * uHeadScale));
+  vec3 el = uFireP - p; float ed = length(el);
+  if (m < 4.5) fire += vec3(1.0, 0.45, 0.1) * uFireK * max(dot(n, el / ed), 0.0) / (0.3 + ed * ed);
   vec3 keyC = vec3(0.55, 0.72, 1.0) * 1.15;
   vec3 col;
   if (m < 0.5 || (m > 3.5 && m < 4.5)) {
-    vec3 alb = (m > 3.5) ? vec3(0.02, 0.02, 0.025) : vec3(0.01, 0.03, 0.04);
-    float sp = pow(max(dot(n, H), 0.0), 60.0) * dif;
-    float sp2 = pow(max(dot(n, H), 0.0), 6.0) * dif * 0.2;
-    col = alb * (keyC * dif * 3.0 + vec3(0.03, 0.07, 0.1)) * ao + vec3(0.35, 0.95, 1.0) * (sp * 1.6 + sp2 * 2.0) + alb * 8.0 * fire + fire * 0.35;
+    // Hide: a deep teal middle tone, horn rougher and darker; gills on the cheeks and the neck plates' edges burn
+    // with the heat it has eaten.
+    vec3 ph = tr(uHeadRot) * (p - uHeadPos) / uHeadScale;
+    vec3 alb = (m > 3.5) ? vec3(0.09, 0.07, 0.08) : vec3(0.06, 0.22, 0.27);
+    float sp = pow(max(dot(n, H), 0.0), m > 3.5 ? 12.0 : 50.0) * dif;
+    col = alb * (keyC * dif * 1.6 + vec3(0.1, 0.16, 0.24)) * ao + vec3(0.4, 0.9, 1.0) * sp * (m > 3.5 ? 0.15 : 0.9) + fire * 0.45;
     col += uRim * rim * ao;
+    float gill = smoothstep(0.36, 0.44, abs(ph.x)) * smoothstep(0.15, 0.07, abs(ph.y + 0.25)) * smoothstep(0.17, 0.08, abs(ph.z + 0.08)) * smoothstep(0.1, 0.0, 0.5 - abs(fract((ph.z - 0.4 * ph.y) * 9.0) - 0.5));
+    col += vec3(1.0, 0.2, 0.04) * 1.6 * uFire * gill * (m < 0.5 ? 1.0 : 0.0);
     if (uHurt > 0.0) {
       // Cracks burning through the armour.
-      vec3 ph = tr(uHeadRot) * (p - uHeadPos) / uHeadScale;
       float n = sin(ph.x * 29.0 + 3.0 * sin(ph.y * 11.0 + ph.z * 9.0)) * sin(ph.y * 23.0 + 2.0 * sin(ph.x * 13.0));
       float cr = abs(n) * 0.08 + max(0.0, length(ph - vec3(0.28, 0.32, 0.4)) - 0.2);
-      col += vec3(1.0, 0.75, 0.4) * 2.5 * uHurt * smoothstep(0.02, 0.004, cr);
+      col += vec3(1.0, 0.35, 0.06) * 1.6 * uHurt * smoothstep(0.015, 0.004, cr);
     }
   } else if (m < 1.5) {
-    vec3 alb = vec3(0.85, 0.8, 0.7);
-    float sp = pow(max(dot(n, H), 0.0), 30.0) * dif;
-    col = alb * (keyC * dif * 0.9 + vec3(0.16, 0.17, 0.2)) * ao + alb * fire * 2.0 + sp * 0.8 + uRim * rim * 0.5;
+    // Wet white teeth.
+    vec3 alb = vec3(1.0, 0.96, 0.88);
+    float sp = pow(max(dot(n, H), 0.0), 70.0) * dif;
+    col = alb * (keyC * dif * 0.9 + vec3(0.22, 0.22, 0.26)) * ao + alb * fire * 2.0 + sp * 1.5 + uRim * rim * 0.5;
   } else if (m < 2.5) {
-    float glow = exp(-length(p - fp) / uHeadScale * 7.0);
-    col = vec3(0.1, 0.005, 0.02) * (keyC * dif * 0.4 + 0.04) * ao + vec3(0.5, 0.02, 0.02) * fire * ao + hotColour(glow * glow) * glow * glow * uFire * 3.2;
+    // Gum and throat: dark red at the lips, a furnace of orange to white-gold at the back.
+    float glow = exp(-length(p - fp) / uHeadScale * 5.0);
+    col = vec3(0.5, 0.03, 0.06) * (keyC * dif * 0.4 + 0.1) * ao + vec3(0.9, 0.08, 0.05) * fire * ao * 0.6 + pow(max(dot(n, H), 0.0), 40.0) * dif * 0.3 + mix(mix(vec3(0.4, 0.02, 0.02), vec3(1.0, 0.3, 0.03), smoothstep(0.25, 0.6, glow)), vec3(1.0, 0.88, 0.55), smoothstep(0.62, 0.9, glow)) * (0.2 + 2.6 * glow) * uFire * 0.6;
   } else if (m < 3.5) {
-    // Burning yellow eyes, each with a red gunsight for a pupil, aimed along uLook.
+    // Burning eyes, white-hot at the centre, each with a black slit aimed along uLook.
     vec3 ph = tr(uHeadRot) * (p - uHeadPos) / uHeadScale;
     vec3 ef = eyeFrame(vec3(abs(ph.x), ph.y, ph.z));
     vec3 look = tr(uHeadRot) * uLook;
     if (ph.x < 0.0) look.x = -look.x;
-    vec2 d = ef.xy - look.xy * vec2(0.08, 0.03);
-    float rr = length(d * vec2(1.0, 1.6));
-    float ring = smoothstep(0.011, 0.0, abs(rr - 0.05 - 0.01 * uGlee));
-    float hair = smoothstep(0.008, 0.0, min(abs(d.x), abs(d.y))) * step(rr, 0.078) * step(0.018, rr);
-    float dot1 = smoothstep(0.014, 0.007, rr);
-    float edge = smoothstep(0.12, 0.05, length(ef.xy / vec2(0.14, 0.058)) * 0.1);
-    vec3 iris = mix(vec3(1.0, 0.5, 0.03), vec3(1.0, 0.97, 0.6), smoothstep(0.12, 0.0, length(ef.xy / vec2(1.0, 2.2))));
-    col = iris * 1.7 * (0.55 + 0.45 * edge);
-    col = mix(col, vec3(1.0, 0.03, 0.06) * 1.5, max(ring, max(hair, dot1)));
+    vec2 d = ef.xy - look.xy * vec2(0.09, 0.03);
+    float edge = smoothstep(0.12, 0.05, length(ef.xy / vec2(0.15, 0.065)) * 0.1);
+    vec3 iris = mix(vec3(1.0, 0.3, 0.02), vec3(1.0, 0.95, 0.55), smoothstep(0.09, 0.0, length(d * vec2(1.0, 1.5))));
+    col = iris * 2.2 * (0.45 + 0.55 * edge);
+    col = mix(col, vec3(0.02, 0.0, 0.0), smoothstep(0.004, 0.0, abs(d.x) - 0.012 * (1.0 - smoothstep(0.0, 0.07, abs(d.y)))) * step(abs(d.y), 0.07));
   } else if (m < 5.5) {
-    // The fighter's hull: cold steel, or white-hot from within (crumpled: scorched, with fire in the cracks).
-    vec3 alb = mix(vec3(0.5, 0.55, 0.65), vec3(0.6, 0.35, 0.2), uHeat);
-    float sp = pow(max(dot(n, H), 0.0), 40.0) * dif;
-    col = alb * (keyC * dif + 0.1) * ao * (1.0 - 0.6 * uHeat) + sp * 0.8 + alb * fire * 1.5 + hotColour(pow(1.0 - fres, 2.5)) * uHeat * (1.0 + 1.3 * fres);
-    if (uCrumple > 0.0) {
-      // Crumpled: scorched dark metal, glossy where it is bent, with a net of cracks burning through it.
-      vec3 ps = tr(uShipRot) * (p - uShipPos) / uShipScale;
-      float net = abs(sin(ps.x * 23.0 + 3.0 * sin(ps.z * 11.0)) * sin(ps.z * 19.0 + 2.0 * sin(ps.x * 17.0)));
-      vec3 burnt = vec3(0.07, 0.05, 0.06) * (keyC * dif * 2.0 + 0.2) * ao + sp * 0.9 + vec3(0.9, 0.3, 0.1) * fire * 0.8;
-      col = mix(col, burnt, min(1.0, uCrumple * 1.6)) + hotColour(0.55) * 3.0 * smoothstep(0.16, 0.02, net) * uCrumple;
-    }
-    col += vec3(0.6, 0.9, 1.0) * rim * 0.6;
+    // The fighter's hull gives off light: white-hot down the spine, orange toward the edges, neon lines along the
+    // wing edges and panels (snapped: dimmer, the break burning).
+    vec3 ps = tr(uShipRot) * (p - uShipPos) / uShipScale, qs = vec3(abs(ps.x), ps.y, ps.z);
+    float tq = clamp((qs.x - 0.1) / 0.72, 0.0, 1.0), wing = step(0.14, qs.x);
+    float edge = min(min(abs((qs.z - mix(0.3, -0.36, tq)) * 0.74), abs(qs.z - mix(-0.52, -0.5, tq))), abs(qs.x - 0.82));
+    float neon = wing * (smoothstep(0.03, 0.012, edge) + smoothstep(0.014, 0.004, abs(qs.x - 0.46))) * (1.0 - 0.6 * uCrumple);
+    vec3 alb = mix(vec3(1.0, 0.3, 0.02), vec3(1.0, 0.92, 0.7), smoothstep(0.2, 0.02, qs.x));
+    float sp = pow(max(dot(n, H), 0.0), 60.0) * dif * 0.4;
+    float hot = max(smoothstep(0.05, 0.0, ps.z - mix(-0.52, -0.5, tq)) * step(0.12, qs.x) * step(abs(ps.y), 0.06), smoothstep(-0.64, -0.7, ps.z) * step(length(qs.xy - vec2(0.15, -0.01)), 0.1));
+    col = alb * (1.0 - 0.4 * uCrumple + 0.4 * dif) * (0.5 + 0.5 * ao) + sp + hotColour(hot) * hot * (0.4 + 2.0 * uHeat) + hotColour(0.8) * 1.4 * smoothstep(0.13, 0.0, qs.x) * step(qs.y, 0.2) * (1.0 - 0.6 * uCrumple);
+    col = mix(col, vec3(0.2, 1.4, 1.6), min(neon, 1.0));
+    col += uRim * rim * 0.7;
   } else if (m < 6.5) {
     float sp = pow(max(dot(n, H), 0.0), 80.0);
     col = vec3(0.02, 0.05, 0.1) + vec3(0.5, 0.9, 1.0) * sp + vec3(0.2, 0.6, 1.0) * fres * 0.5;
@@ -332,7 +351,6 @@ export function renderSolid(s, fw, fh, box = [0, 0, fw, fh]) {
   glCanvas.width = w; glCanvas.height = h;
   gl.viewport(0, 0, w, h);
   const u = (n) => gl.getUniformLocation(prog, n);
-  gl.uniform2f(u('uRes'), w, h);
   gl.uniform2f(u('uFull'), fw, fh);
   gl.uniform2f(u('uOff'), bx, fh - by - h);
   gl.uniform3fv(u('uCamPos'), s.cam.pos); gl.uniform3fv(u('uCamTgt'), s.cam.tgt); gl.uniform1f(u('uFov'), s.cam.fov);
@@ -343,7 +361,7 @@ export function renderSolid(s, fw, fh, box = [0, 0, fw, fh]) {
     gl.uniform3fv(u('uHeadPos'), hd.pos); gl.uniform1f(u('uHeadScale'), hd.scale);
     gl.uniform1f(u('uJaw'), hd.jaw ?? 0.5); gl.uniform1f(u('uSquint'), hd.squint ?? 0);
     gl.uniform1f(u('uFire'), hd.fire ?? 1); gl.uniform1f(u('uGlee'), hd.glee ?? 0); gl.uniform1f(u('uHurt'), hd.hurt ?? 0);
-    gl.uniform3fv(u('uLook'), hd.look ?? [0, 0, 1]);
+    gl.uniform3fv(u('uLook'), hd.look ?? [0, 0, 1]); gl.uniform1f(u('uNeck'), hd.neck ?? 1);
   } else {
     gl.uniform1f(u('uFire'), 0);
   }
@@ -354,6 +372,8 @@ export function renderSolid(s, fw, fh, box = [0, 0, fw, fh]) {
     gl.uniform3fv(u('uShipPos'), sp.pos); gl.uniform1f(u('uShipScale'), sp.scale);
     gl.uniform1f(u('uHeat'), sp.heat ?? 1); gl.uniform1f(u('uCrumple'), sp.crumple ?? 0);
   }
+  gl.uniform3fv(u('uFireP'), sp ? worldOf(sp, [0, 0, -1.1]) : [0, 0, 0]);
+  gl.uniform1f(u('uFireK'), sp ? (sp.burn ?? 1) * sp.scale * sp.scale : 0);
   gl.uniform3fv(u('uKey'), s.key ?? [-0.5, 0.7, 0.6]);
   gl.uniform3fv(u('uRim'), s.rim ?? [0.1, 1.0, 0.9]);
   gl.uniform1f(u('uRimK'), s.rimK ?? 1.6);

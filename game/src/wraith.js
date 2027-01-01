@@ -28,6 +28,8 @@ export function moveWraith(run, dt) {
   w.flash = Math.max(0, w.flash - dt);
   w.fed = Math.max(0, (w.fed ?? 0) - dt);
   if ((w.state === 'warn' || w.state === 'lock') && ship.ventT > 0) {
+    // "LOCK BROKEN" is said only of a Wraith that had fully arrived.
+    w.seen = w.state === 'lock' || w.t >= WRAITH.appear;
     w.state = 'retreat';
     w.t = 0;
     w.lock = 0;

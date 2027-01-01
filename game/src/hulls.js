@@ -52,8 +52,16 @@ export const WRAITH_EYE = smooth([[10, -14, 1], [40, -38], [96, -60, 1], [74, -2
 export const WRAITH_BROW = smooth([[2, -28, 1], [52, -60], [104, -80, 1], [108, -62], [56, -46], [12, -18, 1]], 2);
 /** Where each pupil rests (right eye), and how far it may travel toward its prey. */
 export const WRAITH_PUPIL = { x: 50, y: -32, reach: 14 };
-/** The raised plate on each cheek. */
-export const WRAITH_CHEEK = smooth([[64, -12, 1], [118, -18, 1], [100, 10], [72, 24, 1]], 2);
+/** What is hit: the solid head's silhouette in play (right half, crest to chin), traced from its render, by mood. */
+const WR_TOP = [[0, -116], [5, -96], [10, -71], [13, -66], [19, -61], [39, -54], [47, -54], [59, -59], [108, -96], [114, -96],
+  [126, -91], [124, -86], [86, -41], [89, -31], [88, -21], [73, -11], [74, 9], [85, 34], [85, 49], [81, 64], [72, 74]];
+const WR_JAW = {
+  hunt: [[46, 79], [46, 89], [42, 104], [27, 119], [8, 129], [0, 157]],
+  lock: [[45, 84], [46, 104], [40, 124], [28, 139], [8, 149], [0, 179]],
+  strike: [[45, 84], [46, 109], [42, 129], [27, 154], [7, 169], [0, 193]],
+  hurt: [[46, 79], [45, 89], [38, 99], [9, 114], [0, 141]],
+  feed: [[45, 84], [46, 104], [41, 129], [27, 149], [7, 164], [0, 189]],
+};
 
 // ---- The fighter: a sharp dart with swept wings and twin engines, its nose up the screen. ----
 export const FIGHTER_HULL = sym([[0, -70, 1], [9, -50], [13, -24], [18, -10], [68, 22, 1], [66, 34, 1], [34, 28], [26, 46, 1], [12, 48], [0, 42]], 3);
@@ -96,11 +104,7 @@ export const TILT = { alien: 0.2, wraith: 0.05, fighter: 0.06 };
 /** The outlines that make up a ship's silhouette, in units (the fighter's hit silhouette is its core only). */
 export function outlinesOf(kind, mood = 'hunt') {
   if (kind === 'fighter') return [FIGHTER_CORE];
-  if (kind === 'fighter-whole') return [FIGHTER_HULL];
-  if (kind === 'wraith') {
-    const P = wraithParts(mood);
-    return [P.jaw, P.maw, ...P.lower, ...P.upper, P.head, WRAITH_CHEEK, flip(WRAITH_CHEEK)];
-  }
+  if (kind === 'wraith') return [mirror([...WR_TOP, ...(WR_JAW[mood] ?? WR_JAW.hunt)])];
   const a = ALIENS[kind];
   return kind === 'lancer' ? [a.fins, a.hull] : [a.hull];
 }
