@@ -240,7 +240,8 @@ vec3 shade(vec3 p, vec3 n, vec3 v, float m) {
     vec3 alb = mix(vec3(1.0, 0.3, 0.02), vec3(1.0, 0.92, 0.7), smoothstep(0.2, 0.02, qs.x));
     float sp = pow(max(dot(n, H), 0.0), 60.0) * dif * 0.4;
     float hot = max(smoothstep(0.05, 0.0, ps.z - mix(-0.52, -0.5, tq)) * step(0.12, qs.x) * step(abs(ps.y), 0.06), smoothstep(-0.64, -0.7, ps.z) * step(length(qs.xy - vec2(0.15, -0.01)), 0.1));
-    col = alb * (1.0 - 0.4 * uCrumple + 0.4 * dif) * (0.5 + 0.5 * ao) + sp + hotColour(hot) * hot * (0.4 + 2.0 * uHeat) + vec3(0.35, 1.0, 1.0) * 1.8 * neon + hotColour(0.8) * 1.4 * smoothstep(0.13, 0.0, qs.x) * step(qs.y, 0.2) * (1.0 - 0.6 * uCrumple);
+    col = alb * (1.0 - 0.4 * uCrumple + 0.4 * dif) * (0.5 + 0.5 * ao) + sp + hotColour(hot) * hot * (0.4 + 2.0 * uHeat) + hotColour(0.8) * 1.4 * smoothstep(0.13, 0.0, qs.x) * step(qs.y, 0.2) * (1.0 - 0.6 * uCrumple);
+    col = mix(col, vec3(0.2, 1.4, 1.6), min(neon, 1.0));
     col += uRim * rim * 0.7;
   } else if (m < 6.5) {
     float sp = pow(max(dot(n, H), 0.0), 80.0);

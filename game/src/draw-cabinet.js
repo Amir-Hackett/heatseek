@@ -12,7 +12,7 @@ const CAM = { pos: [0, 0, 7], tgt: [0, 0, 0], fov: 0.62 };
 export const SCENES = {
   // The instant before the bite: jaws wide on a furnace, the glowing fighter tearing out toward the viewer.
   title: { cam: CAM, head: { pos: [1.35, 0.7, -0.3], yaw: -0.95, pitch: 0.1, roll: 0.2, scale: 1.55, jaw: 1.55, squint: 1, fire: 2.2 },
-    ship: { pos: [-0.83, -0.773, 1.788], yaw: -1.017, pitch: 0.372, roll: -0.637, scale: 1, heat: 1 } },
+    ship: { pos: [-0.84, -0.735, 1.788], yaw: -1.017, pitch: 0.372, roll: -0.637, scale: 1, heat: 1 } },
   // Lost: jaws shut on the fighter snapped in two, burning, eyes gleeful.
   fed: { cam: CAM, head: { pos: [-1.85, 0.55, 0], yaw: 0.75, pitch: 0.15, roll: -0.05, scale: 1.3, jaw: 0.2, squint: -0.3, glee: 1, fire: 1.2, look: [0, 0, 1] },
     ship: { yaw: 1.292, pitch: 1.222, roll: 0.974, scale: 0.95, heat: 0.6, crumple: 1, burn: 0.6 }, held: [0.1, -0.36, 0.82], tip: [0, 0, -0.45] },
@@ -163,7 +163,10 @@ function solidTitle(ctx, clock) {
   const [cx, cy] = S.at;
   bloom(ctx, cx, cy, 260, '#ff8a20', 0.7);
   bloom(ctx, cx, cy, 117, '#fff0c0', 0.5);
+  ctx.save();
+  ctx.shadowColor = '#fff0b0'; ctx.shadowBlur = 36;
   drawSolid(ctx, S.ship);
+  ctx.restore();
   const pts = [[0, 0, 1.1], [0, 0, -0.75], [-0.82, 0, -0.45], [0.82, 0, -0.45]].map((l) => S.P('ship', l));
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   const x0 = Math.min(...xs) + 20, y0 = Math.min(...ys) + 20, x1 = Math.max(...xs) - 20, y1 = Math.max(...ys) - 20;
