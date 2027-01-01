@@ -14,7 +14,8 @@ export const SKY = [
   { name: 'THE RIM', stops: ['#12042e', '#3a0850', '#8a0f4a', '#d8361e'], glows: [[180, 120, 420, '#6a1aa8'], [820, 560, 380, '#ff6a1a'], [60, 600, 300, '#ff2a6a'], [940, 40, 260, '#2a2aff']] },
   { name: 'NEBULA', stops: ['#06123a', '#2a0a5a', '#7a0a6a', '#ff2a8a'], glows: [[820, 120, 420, '#1a8aa8'], [140, 560, 380, '#ff3ad8'], [900, 600, 300, '#ff6a3a'], [40, 40, 260, '#4a2aff']] },
   { name: 'DEEP VOID', stops: ['#020a2a', '#0a1a6a', '#3a0a8a', '#8a1aff'], glows: [[200, 100, 400, '#0a6aff'], [800, 560, 380, '#b02aff'], [60, 600, 300, '#2a8aff'], [940, 40, 260, '#ff2ad8']] },
-  { name: 'BLACKOUT', stops: ['#0a0006', '#2a0012', '#5a0010', '#c0100a'], glows: [[200, 100, 400, '#5a0030'], [800, 560, 380, '#ff2a0a'], [60, 600, 300, '#a0001a'], [940, 40, 260, '#3a0040']] },
+  // The last sector goes dark and cold, so that red means only danger.
+  { name: 'BLACKOUT', stops: ['#010208', '#03081c', '#060c2a', '#0c0a30'], glows: [[200, 100, 400, '#10205a'], [980, 620, 150, '#ff2a3a'], [60, 600, 340, '#0a3a7a'], [940, 40, 260, '#2a0a5a']] },
 ];
 
 const skies = new Map();

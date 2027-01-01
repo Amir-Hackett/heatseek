@@ -6,7 +6,7 @@ precision highp float;
 uniform vec2 uRes, uFull, uOff;
 uniform vec3 uCamPos, uCamTgt; uniform float uFov;
 uniform mat3 uHeadRot; uniform vec3 uHeadPos; uniform float uHeadScale, uHeadOn;
-uniform float uJaw, uSquint, uFire, uGlee, uHurt; uniform vec3 uLook;
+uniform float uJaw, uSquint, uFire, uGlee, uHurt, uNeck; uniform vec3 uLook;
 uniform mat3 uShipRot; uniform vec3 uShipPos; uniform float uShipScale, uShipOn, uHeat, uCrumple;
 uniform vec3 uKey, uRim, uFireP; uniform float uRimK, uFireK;
 
@@ -55,8 +55,8 @@ vec2 headMap(vec3 p) {
   // The neck, in overlapping plates; the jaw muscle over the hinge.
   vec3 na = vec3(0.0, -0.15, -0.36), nb = vec3(0.0, -1.25, -1.5);
   float t = clamp(dot(p - na, nb - na) / dot(nb - na, nb - na), 0.0, 1.0);
-  a = smin(a, sdRC(p, na, nb, 0.33, 0.5) - 0.035 * fract(t * 6.0 + 0.3), 0.12);
-  a = smin(a, sdE(q - vec3(0.47, -0.24, -0.06), vec3(0.15, 0.2, 0.25)), 0.1);
+  if (uNeck > 0.5) a = smin(a, sdRC(p, na, nb, 0.33, 0.5) - 0.035 * fract(t * 6.0 + 0.3), 0.12);
+  a = smin(a, sdE(q - vec3(0.43, -0.24, -0.08), vec3(0.12, 0.18, 0.24)), 0.12);
   vec3 ef = eyeFrame(q);
   a = max(a, -sdE(ef, vec3(0.2, 0.1, 0.12)));
   // The palate, hollowed under the muzzle.
@@ -208,7 +208,7 @@ vec3 shade(vec3 p, vec3 n, vec3 v, float m) {
       // Cracks burning through the armour.
       float n = sin(ph.x * 29.0 + 3.0 * sin(ph.y * 11.0 + ph.z * 9.0)) * sin(ph.y * 23.0 + 2.0 * sin(ph.x * 13.0));
       float cr = abs(n) * 0.08 + max(0.0, length(ph - vec3(0.28, 0.32, 0.4)) - 0.2);
-      col += vec3(1.0, 0.75, 0.4) * 2.5 * uHurt * smoothstep(0.02, 0.004, cr);
+      col += vec3(1.0, 0.35, 0.06) * 1.6 * uHurt * smoothstep(0.015, 0.004, cr);
     }
   } else if (m < 1.5) {
     // Wet white teeth.
@@ -361,7 +361,7 @@ export function renderSolid(s, fw, fh, box = [0, 0, fw, fh]) {
     gl.uniform3fv(u('uHeadPos'), hd.pos); gl.uniform1f(u('uHeadScale'), hd.scale);
     gl.uniform1f(u('uJaw'), hd.jaw ?? 0.5); gl.uniform1f(u('uSquint'), hd.squint ?? 0);
     gl.uniform1f(u('uFire'), hd.fire ?? 1); gl.uniform1f(u('uGlee'), hd.glee ?? 0); gl.uniform1f(u('uHurt'), hd.hurt ?? 0);
-    gl.uniform3fv(u('uLook'), hd.look ?? [0, 0, 1]);
+    gl.uniform3fv(u('uLook'), hd.look ?? [0, 0, 1]); gl.uniform1f(u('uNeck'), hd.neck ?? 1);
   } else {
     gl.uniform1f(u('uFire'), 0);
   }

@@ -106,7 +106,7 @@ export function callout(run) {
     return { lines: [['↓ VENT NOW', 'act'], [bank ? `CASH +${bank}` : 'BREAK ITS LOCK', 'gain'], ['OR LOSE A SHIELD', 'cost']], tone: 'act' };
   }
   if (w && w.state === 'strike' && Math.abs(w.x - ship.x) < 120) return { lines: [['GET OUT', 'act'], ['OF ITS LANE!', 'act']], tone: 'act' };
-  if (w && w.state === 'retreat' && w.t < 1.2) return { lines: [['LOCK BROKEN', 'gain']], tone: 'gain' };
+  if (w && w.state === 'retreat' && w.seen && w.y > -40) return { lines: [['LOCK BROKEN', 'gain']], tone: 'gain' };
   if (ship.heat >= MAX_HEAT && ship.ventCd <= 0) return { lines: [['MAX HEAT', 'gain'], [`↓ VENT +${bank}`, 'act']], tone: 'gain' };
   if (run.t < 8 && ship.heat === 0 && run.drops.length) return { lines: [['CATCH THE CORES', 'gain'], ['HEAT UP · SCORE MORE', 'cost']], tone: 'gain' };
   return null;
@@ -134,13 +134,9 @@ export function placeMessages(run) {
       sizes = full.map((z) => z * k);
       wide = widest(sizes);
       tall = sizes.reduce((s, z) => s + z * 1.6, 0);
-      if (f) {
-        ax = W - f.x1 >= f.x0 ? f.x1 + 10 : f.x0 - 10 - wide;
-        ay = Math.max(PANEL_H + 10, run.wraith.y - tall / 2 - 10);
-      } else {
-        ax = run.ship.x < W / 2 ? run.ship.x + 84 : run.ship.x - 84 - wide;
-        ay = SHIP.y - 110 - tall;
-      }
+      // Beside the fighter, where the eye already is.
+      ax = run.ship.x < W / 2 ? run.ship.x + 84 : run.ship.x - 84 - wide;
+      ay = SHIP.y - 110 - tall;
       for (let y = PANEL_H + 6; y <= H - 56 - tall; y += 12) {
         for (let x = 8; x <= W - 8 - wide; x += 16) {
           const d = Math.hypot(x - ax, (y - ay) * 1.5);

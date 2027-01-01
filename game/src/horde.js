@@ -30,7 +30,7 @@ function closeIn(run, dt) {
 
 /** Does a slot (or an alien holding it) sit under the Wraith? The horde makes way for it. */
 function underWraith(f, x, y) {
-  return f && x + 70 > f.x0 && x - 70 < f.x1 && y + 60 > f.y0 && y - 60 < f.y1;
+  return f && x + 118 > f.x0 && x - 118 < f.x1 && y + 60 > f.y0 && y - 60 < f.y1;
 }
 
 /** Fill empty slots, warping in column by column (never under the Wraith). */

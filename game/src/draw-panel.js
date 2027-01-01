@@ -46,10 +46,13 @@ export function drawPanel(ctx, run, clock) {
   // The countdown: in the last 10 s the brightest value here, swelling at every second.
   const left = secondsLeft(run);
   const look = clockLook(left);
-  label('TIME', 640);
-  letter(ctx, String(Math.ceil(left)).padStart(2, '0'), 640, vy, look.size, look);
   // The sector: "2 OF 4" over its name; a new sector lights up here (and only here) for a moment.
   const fresh = run.zoneT < 2.5 && newsShows(run);
+  // The clock, however swollen, ends well clear of the sector's name.
+  const secs = String(Math.ceil(left)).padStart(2, '0');
+  const tx = Math.min(640, W - 44 - textWidth(ZONES[run.zone].name, 24, 0.2, 1.05) - textWidth('00', 39, 0.2, 1.2));
+  label('TIME', tx);
+  letter(ctx, secs, tx, vy, look.size, look);
   label(`SECTOR ${run.zone + 1} OF ${ZONES.length}`, W - 20, 'right');
   letter(ctx, ZONES[run.zone].name, W - 20, vy, fresh ? 24 : 22, { fill: fresh && Math.floor(clock * 6) % 2 ? '#ffffff' : accent, align: 'right', wide: 1.05, glow: fresh ? accent : null, glowBlur: 14 });
 
@@ -69,8 +72,15 @@ export function drawPanel(ctx, run, clock) {
   if (vent) letter(ctx, vent, vx, H - 27, 16, { fill: '#7af6ff', wide: 1, alpha: 0.7 });
 
   // What the new sector brings: one line at the bottom edge, never while the Wraith is warning, locking or striking.
-  if (newsShows(run)) {
-    const a = run.zoneT < 2.5 ? 1 : (3 - run.zoneT) / 0.5;
-    letter(ctx, `NEW: ${ZONE_NEWS[run.zone]}`, W - 18, H - 27, 15, { fill: accent, align: 'right', wide: 1, alpha: a });
+  // Large and bright on its own plate, and out of the way while the vent's ring is up.
+  if (newsShows(run) && run.ship.ventT <= 0) {
+    const a = run.zoneT < 2.5 ? 1 : (3 - run.zoneT) / 0.5, text = `NEW: ${ZONE_NEWS[run.zone]}`;
+    const nw = textWidth(text, 19, 0.2, 1);
+    ctx.save();
+    ctx.globalAlpha = 0.75 * a;
+    ctx.fillStyle = '#04010c';
+    ctx.beginPath(); ctx.roundRect(W - 30 - nw, H - 48, nw + 22, 40, 8); ctx.fill();
+    ctx.restore();
+    letter(ctx, text, W - 19, H - 28, 19, { fill: ['#ffffff', accent], align: 'right', wide: 1, alpha: a, glow: accent, glowBlur: 10 });
   }
 }

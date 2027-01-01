@@ -54,6 +54,16 @@ export const WRAITH_BROW = smooth([[2, -28, 1], [52, -60], [104, -80, 1], [108, 
 export const WRAITH_PUPIL = { x: 50, y: -32, reach: 14 };
 /** The raised plate on each cheek. */
 export const WRAITH_CHEEK = smooth([[64, -12, 1], [118, -18, 1], [100, 10], [72, 24, 1]], 2);
+/** What is hit: the solid head's silhouette in play (right half, crest to chin), traced from its render, by mood. */
+const WR_TOP = [[0, -116], [2, -110], [9, -65], [40, -50], [45, -50], [51, -53], [93, -98], [104, -104], [108, -99], [108, -87],
+  [66, -26], [74, -20], [77, -11], [66, 4], [75, 28], [73, 52], [62, 66], [40, 69]];
+const WR_JAW = {
+  hunt: [[41, 88], [38, 103], [23, 124], [7, 133], [0, 157]],
+  lock: [[41, 91], [37, 115], [22, 139], [6, 148], [0, 170]],
+  strike: [[40, 103], [35, 124], [23, 145], [6, 157], [0, 177]],
+  hurt: [[41, 81], [36, 99], [23, 114], [7, 123], [0, 147]],
+  feed: [[40, 103], [35, 124], [24, 142], [7, 154], [0, 175]],
+};
 
 // ---- The fighter: a sharp dart with swept wings and twin engines, its nose up the screen. ----
 export const FIGHTER_HULL = sym([[0, -70, 1], [9, -50], [13, -24], [18, -10], [68, 22, 1], [66, 34, 1], [34, 28], [26, 46, 1], [12, 48], [0, 42]], 3);
@@ -97,10 +107,7 @@ export const TILT = { alien: 0.2, wraith: 0.05, fighter: 0.06 };
 export function outlinesOf(kind, mood = 'hunt') {
   if (kind === 'fighter') return [FIGHTER_CORE];
   if (kind === 'fighter-whole') return [FIGHTER_HULL];
-  if (kind === 'wraith') {
-    const P = wraithParts(mood);
-    return [P.jaw, P.maw, ...P.lower, ...P.upper, P.head, WRAITH_CHEEK, flip(WRAITH_CHEEK)];
-  }
+  if (kind === 'wraith') return [mirror([...WR_TOP, ...(WR_JAW[mood] ?? WR_JAW.hunt)])];
   const a = ALIENS[kind];
   return kind === 'lancer' ? [a.fins, a.hull] : [a.hull];
 }

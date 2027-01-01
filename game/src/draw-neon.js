@@ -180,14 +180,4 @@ export function letter(g, text, x, y, size, o = {}) {
   return w;
 }
 
-/** A line of type in runs of colour, [[text, colour], ...], one space apart. Returns the width drawn. */
-export function letterRuns(g, runs, x, y, size, o = {}) {
-  // Words in runs are spaced exactly as a space inside one run is, so a line reads evenly.
-  const sp = textWidth('I I', size, o.weight, o.wide) - 2 * textWidth('I', size, o.weight, o.wide);
-  const total = runs.reduce((s, [t]) => s + textWidth(t, size, o.weight, o.wide), 0) + (runs.length - 1) * sp;
-  let cx = o.align === 'center' ? x - total / 2 : o.align === 'right' ? x - total : x;
-  for (const [t, col] of runs) cx += letter(g, t, cx, y, size, { ...o, align: 'left', fill: col }) + sp;
-  return total;
-}
-
 export { textWidth, fitSize };

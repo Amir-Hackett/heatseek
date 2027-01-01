@@ -1,7 +1,7 @@
 // The cabinet screens: the title (one frightening moment of the rule) and the game over (the story of the run).
 import { W, H, heatMultiplier } from './rules.js';
 import { rankFor } from './heat-score.js';
-import { letter, letterRuns, textWidth, fitSize, bloom } from './draw-neon.js';
+import { letter, textWidth, fitSize, bloom } from './draw-neon.js';
 import { closeUp, drawArt, drawFlames } from './draw-cast.js';
 import { num } from './draw-panel.js';
 import { skyFor } from './draw-scene.js';
@@ -14,14 +14,14 @@ export const SCENES = {
   title: { cam: CAM, head: { pos: [2.75, 0.35, -0.8], yaw: -1.45, pitch: 0.12, roll: 0.05, scale: 1.75, jaw: 0.18, squint: 0.7, fire: 1.3 },
     ship: { yaw: -2.5, pitch: 1.0, roll: 0.5, scale: 1.9, heat: 1 }, held: [0, -0.3, 0.72], tip: [-0.72, -0.03, -0.42] },
   // Seized: jaws shut on the crumpled fighter, still bright and sparking, the eyes gleeful.
-  fed: { cam: CAM, head: { pos: [-1.85, 0.3, 0], yaw: 0.6, pitch: 0.15, roll: -0.05, scale: 1.5, jaw: 0.14, squint: -0.3, glee: 1, fire: 1.2, look: [0, 0, 1] },
-    ship: { yaw: Math.PI / 2 + 0.2, pitch: 0.15, roll: Math.PI / 2 - 0.45, scale: 1.0, heat: 0.5, crumple: 0.6 }, held: [0.05, -0.3, 0.92] },
-  // Shot down: it grins down at the wreck tumbling away below.
-  gloat: { cam: CAM, head: { pos: [-1.9, 0.65, 0], yaw: 0.6, pitch: 0.5, roll: 0.05, scale: 1.4, jaw: 0.45, squint: 0.2, glee: 1, fire: 1 },
-    ship: { pos: [-0.75, -1.05, 1.3], yaw: 1.1, pitch: 0.9, roll: 2.3, scale: 0.75, heat: 0.6, crumple: 1 } },
-  // Survived: hurt and furious, it watches the white-hot fighter escape.
-  sore: { cam: CAM, head: { pos: [-1.65, -0.45, 0], yaw: 0.55, pitch: -0.3, roll: 0.12, scale: 1.5, jaw: 0.65, squint: 1, hurt: 1, fire: 1.1 },
-    ship: { pos: [-0.35, 1.45, -0.6], yaw: 0.35, pitch: -1.15, roll: 0.3, scale: 0.55, heat: 1 } },
+  fed: { cam: CAM, head: { pos: [-1.85, 0.55, 0], yaw: 0.75, pitch: 0.15, roll: -0.05, scale: 1.3, jaw: 0.2, squint: -0.3, glee: 1, fire: 1.2, look: [0, 0, 1] },
+    ship: { yaw: 1.292, pitch: 1.222, roll: 0.974, scale: 0.95, heat: 0.6, crumple: 1, burn: 0.6 }, held: [0.1, -0.36, 0.82], tip: [0, 0, -0.45] },
+  // Shot down: it grins down at the wreck tumbling away below, snapped in two and burning.
+  gloat: { cam: CAM, head: { pos: [-2.2, 0.75, 0], yaw: 0.5, pitch: 0.45, roll: 0.05, scale: 1.2, jaw: 0.45, squint: 0.2, glee: 1, fire: 1 },
+    ship: { pos: [-0.95, -0.85, 1.0], yaw: 1.071, pitch: 0.875, roll: 0.845, scale: 0.95, heat: 0.6, crumple: 1, burn: 0.5 } },
+  // Survived: hurt and furious, it watches the fighter escape up and away.
+  sore: { cam: CAM, head: { pos: [-1.85, -0.75, 0], yaw: 0.5, pitch: -0.35, roll: 0.12, scale: 1.2, jaw: 0.65, squint: 1, hurt: 1, fire: 1.1 },
+    ship: { pos: [-1.2, 1.2, 0.2], yaw: -2.6, pitch: -0.9, roll: 0.3, scale: 0.75, heat: 1 } },
 };
 // A fighter held in the jaws: its point `tip` (own units) placed at the head's point `held`.
 export function place(s) {
@@ -86,21 +86,26 @@ function solidOver(ctx, name, clock) {
   const [hx, hy] = S.P('head', [0, 0.4, -0.6]);
   bloom(ctx, hx, hy, 340, name === 'sore' ? '#2a6aff' : '#ff2a5a', 0.5);
   bloom(ctx, hx, hy, 150, name === 'sore' ? '#9ae8ff' : '#ffb0a0', 0.35);
+  const burning = ([x, y], dy) => {
+    bloom(ctx, x, y + dy, 90, '#ff7a10', 0.9);
+    flameTrail(ctx, x, y + dy, x + 10, y + dy - 90, clock, 0, 0.6);
+    sparkSpray(ctx, x, y + dy, clock, 30, 80, 3);
+  };
+  const eyes = (dy) => { for (const sx of [-1, 1]) { const e = S.P('head', [sx * 0.26, 0.15, 0.56]); bloom(ctx, e[0], e[1] + dy, 36, '#ff9a20', 0.55); } };
   if (name === 'fed') {
     drawSolid(ctx, S.head);
-    // The fighter in its teeth, still burning bright, sparking at both ends.
-    const a = S.P('ship', [0, 0, 0.7]), b = S.P('ship', [0, 0, -0.6]);
-    bloom(ctx, S.at[0], S.at[1], 120, '#ff8a20', 0.7);
-    sparkSpray(ctx, a[0], a[1], clock, 26, 80, 1);
-    sparkSpray(ctx, b[0], b[1], clock, 26, 80, 2);
+    eyes(0);
+    // The fighter hangs from its teeth, snapped in two, burning at the break.
+    burning(S.P('ship', [0, 0, 0.12]), 0);
     return true;
   }
   drawSolid(ctx, S.head, 0, bob * 0.5);
+  eyes(bob * 0.5);
   if (name === 'gloat') {
-    // The wreck tumbles away below, trailing fire.
-    bloom(ctx, S.at[0], S.at[1] + bob, 110, '#ff6a10', 0.8);
+    // The wreck tumbles away below, snapped in two and burning.
+    bloom(ctx, S.at[0], S.at[1] + bob, 130, '#ff6a10', 0.6);
     drawSolid(ctx, S.ship, 0, bob);
-    sparkSpray(ctx, S.at[0], S.at[1] + bob, clock, 30, 70, 3);
+    burning(S.P('ship', [0, 0, 0.12]), bob);
   } else {
     // The white-hot fighter escapes up and away, its flame pointing back at the Wraith.
     const tail = S.P('ship', [0, 0, -0.62]);
@@ -150,18 +155,6 @@ function flameTrail(ctx, tx, ty, ex, ey, clock, sparks = 40, thick = 1) {
   ctx.restore();
 }
 
-/** Red lock-on brackets round a point, pulsing. */
-function lockBrackets(ctx, x, y, r, clock) {
-  const s = r * (1 + 0.05 * Math.sin(clock * 10));
-  ctx.save();
-  ctx.strokeStyle = '#ff2a3a'; ctx.lineWidth = 4; ctx.shadowColor = '#ff2a3a'; ctx.shadowBlur = 10;
-  for (const [ax, ay] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-    const cx = x + ax * s, cy = y + ay * s;
-    ctx.beginPath(); ctx.moveTo(cx, cy - ay * 22); ctx.lineTo(cx, cy); ctx.lineTo(cx - ax * 22, cy); ctx.stroke();
-  }
-  ctx.restore();
-}
-
 /** The rule in two short heavy lines, one colour each, and the length of a run. */
 function ruleLines(ctx, x, y, size, align = 'left') {
   const o = { weight: 0.26, align };
@@ -194,11 +187,6 @@ function solidTitle(ctx, clock) {
   // The eye burns.
   const eye = S.P('head', [-0.26, 0.15, 0.56]);
   bloom(ctx, eye[0], eye[1], 60, '#ff9a20', 0.7);
-
-  logo(ctx, 34, 66, 72);
-  letter(ctx, '60 SECONDS', 38, 218, 15, { fill: '#ffe070', weight: 0.24, wide: 1.3 });
-  button(ctx, 'PRESS ← → TO FLY', 34, 272, clock, 'left', 17);
-  ruleLines(ctx, 930, 512, 22, 'right');
   return true;
 }
 
@@ -231,30 +219,18 @@ export function logo(ctx, x, y, size) {
   letter(ctx, 'SEEK', x, y + size * 1.32, size, o);
 }
 
-const TITLE = { wx: 712, wy: 236, ws: 1.5, fx: 596, fy: 486, fs: 1.75, bank: -0.12 };
-
-/** Title: the instant before the bite (solid, else painted), the logo, one button, the rule. */
+/** Title: the bite (solid, else the painted face and fighter), the logo, the run's length, one button, the rule. */
 export function drawTitle(ctx, demo, clock) {
-  if (solidTitle(ctx, clock)) return;
-  const T = TITLE;
-  const bob = Math.sin(clock * 2) * 4;
-  const creep = Math.sin(clock * 1.3) * 4;
-  bloom(ctx, T.wx, T.wy, 330, '#7a20ff', 0.45);
-  const face = closeUp('title', 'wraith', T.ws, { mood: 'strike', look: [-0.6, 1], under: [(T.fx - T.wx) / T.ws, (T.fy - T.wy) / T.ws] });
-  drawArt(ctx, face, T.wx, T.wy + creep);
-  bloom(ctx, T.fx, T.fy + bob, 200, '#ff7a20', 0.6);
-  drawFlames(ctx, T.fx, T.fy + bob, T.fs, 8, clock, T.bank);
-  drawArt(ctx, closeUp('hero', 'fighter', T.fs, { heat: 8 }), T.fx, T.fy + bob, { angle: T.bank });
-
-  logo(ctx, 36, 70, 84);
-  button(ctx, 'PRESS ← → TO FLY', 40, 330, clock, 'left');
-  // The rule across the bottom, on a dark band so it reads over the fighter's flames.
-  ctx.save();
-  ctx.globalAlpha = 0.7;
-  ctx.fillStyle = '#05010c';
-  ctx.fillRect(0, 516, W, 84);
-  ctx.restore();
-  ruleLines(ctx, 34, 536, 19);
+  if (!solidTitle(ctx, clock)) {
+    bloom(ctx, 700, 220, 330, '#7a20ff', 0.45);
+    drawArt(ctx, closeUp('title', 'wraith', 1.3, { mood: 'strike', look: [-0.6, 1] }), 700, 220);
+    drawFlames(ctx, 330, 420, 1.6, 8, clock, -0.3);
+    drawArt(ctx, closeUp('hero', 'fighter', 1.6, { heat: 8 }), 330, 420, { angle: -0.3 });
+  }
+  logo(ctx, 34, 66, 72);
+  letter(ctx, '60 SECONDS', 38, 218, 15, { fill: '#ffe070', weight: 0.24, wide: 1.3 });
+  button(ctx, 'PRESS ← → TO FLY', 34, 272, clock, 'left', 17);
+  ruleLines(ctx, 930, 512, 22, 'right');
 }
 
 

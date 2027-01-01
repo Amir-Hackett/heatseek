@@ -1,7 +1,8 @@
 // The cast, painted once per look at twice size; the eyes are drawn live, on the fighter.
 import { SCALE, WRAITH_MOODS, wraithParts, wraithMood, WRAITH_EYE, WRAITH_BROW, WRAITH_PUPIL, WRAITH_CHEEK,
-  FIGHTER_HULL, FIGHTER_CANOPY, ALIENS, FIRE, flip, turnOf } from './hulls.js';
+  FIGHTER_HULL, FIGHTER_CANOPY, ALIENS, FIRE, flip, turnOf, hitFrame } from './hulls.js';
 import { canvas, trace, paintBody, glowing, bloom } from './draw-neon.js';
+import { renderSolid, solidsOn } from './draw-solid.js';
 
 const RES = 2;
 /** Weak machines: no soft glow on the fire. */
@@ -220,11 +221,38 @@ const BOX = { fighter: [-80, -82, 80, 60], wraith: [-160, -124, 160, 190], stalk
 /** Heat looks are painted at 5 levels. */
 export const heatLook = (h) => (h <= 0 ? 0 : h <= 2 ? 2 : h <= 4 ? 4 : h <= 6 ? 6 : 8);
 
-/** A ship's art in play, by kind and look. */
+/** Model units per painted unit, and the model's placement, for the solids in play. */
+export const SOLID_FIT = { fighter: { S: 76, y: 0 }, wraith: { S: 118, y: -0.12, pitch: 0.45, jaw: 0.8, rim: 1 } };
+/** The solid fighter (seen from a little behind) or the Wraith's head (from a little above, neck hidden, eyes down
+ *  on the fighter) in a look, over the painted art's box at its scale, near-orthographic; null without WebGL. */
+function solidArt(kind, look) {
+  const s = SCALE[kind], B = BOX[kind], F = SOLID_FIT[kind];
+  const cx = (B[0] + B[2]) / 2 / F.S, cy = -(B[1] + B[3]) / 2 / F.S;
+  const cam = { pos: [cx, cy, 25], tgt: [cx, cy, 0], fov: 2 * Math.atan((B[3] - B[1]) / F.S / 50) };
+  const m = WRAITH_MOODS[look];
+  const sc = kind === 'fighter' ? { cam, rimK: 1, ship: { pos: [0, F.y, 0], pitch: 0.2 - Math.PI / 2, roll: Math.PI, scale: 1, heat: look / 8, burn: 0 } }
+    : { cam, rimK: F.rim, head: { pos: [0, F.y, 0], pitch: F.pitch, scale: 1, jaw: m.open * F.jaw, squint: m.squint / 8, glee: look === 'feed' ? 1 : 0, hurt: look === 'hurt' ? 1 : 0, look: [0, -0.6, 1], neck: 0 } };
+  const c = renderSolid(sc, (B[2] - B[0]) * s * RES, (B[3] - B[1]) * s * RES);
+  return c && { c, ox: -B[0] * s, oy: -B[1] * s, w: c.width / RES, h: c.height / RES, solid: true };
+}
+
+/** A ship's art in play, by kind and look: solid where WebGL allows, else painted. */
 export function playArt(kind, look) {
   const s = SCALE[kind];
+  if ((kind === 'fighter' || kind === 'wraith') && solidsOn()) {
+    const k = `s${kind}${look}`;
+    if (!arts.has(k)) arts.set(k, solidArt(kind, look));
+    if (arts.get(k)) return arts.get(k);
+  }
   if (kind === 'fighter') return artOf(`f${look}`, s, BOX.fighter, (g) => paintFighter(g, look));
-  if (kind === 'wraith') return artOf(`w${look}`, s, BOX.wraith, (g) => paintWraith(g, look));
+  // The painted face, filled to and clipped by the hit cells of the solid's silhouette: hit as drawn here too.
+  if (kind === 'wraith') {
+    return artOf(`w${look}`, s, BOX.wraith, (g) => {
+      g.beginPath();
+      for (const r of hitFrame('wraith', 0, look).rects) g.rect(r[0] / s, r[1] / s, (r[2] - r[0]) / s, (r[3] - r[1]) / s);
+      g.clip(); g.fillStyle = WRAITH_PAINT.dark; g.fill(); paintWraith(g, look);
+    });
+  }
   return artOf(`${kind}${look}`, s, BOX[kind], (g) => paintAlien(g, kind, look === 'L'));
 }
 
@@ -267,16 +295,18 @@ function drawEyes(ctx, kind, x, y, angle, s, look, mood) {
 
 // ---- Drawing the live scene ----
 
+/** The fighter is drawn this much bigger than its hit core's scale: only the core is hit (a wing's graze is forgiven). */
+export const SHIP_K = 1.35;
 /** The fighter: its heat glow, its engines' fire, the hull, blinking while it recovers from a hit. */
 export function drawShip(ctx, x, y, o = {}) {
   const heat = o.heat ?? 0;
   const t = o.t ?? 0;
-  const s = SCALE.fighter;
+  const k = SHIP_K, s = SCALE.fighter * k;
   if (heat > 0) bloom(ctx, x, y, 70 + heat * 9, heat >= 5 ? '#ff7a20' : '#ff4ad8', 0.2 + heat * 0.05);
   const angle = turnOf('fighter', o.bank ?? 0);
   drawFlames(ctx, x, y, s, heat, t, angle);
   const blink = o.blink && Math.floor(t * 12) % 2 === 0;
-  drawArt(ctx, playArt('fighter', heatLook(heat)), x, y, { angle, alpha: blink ? 0.45 : 1 });
+  drawArt(ctx, playArt('fighter', heatLook(heat)), x, y, { angle, alpha: blink ? 0.45 : 1, k });
 }
 
 /** Engine fire, longer and whiter the hotter it runs. */
@@ -321,7 +351,9 @@ export function drawWraith(ctx, w, o = {}) {
   const angle = turnOf('wraith', w.turn ?? 0);
   const alpha = o.alpha ?? 1;
   bloom(ctx, w.x, w.y - 20, 230, mood === 'lock' || mood === 'strike' ? '#ff2a6a' : '#7a20ff', 0.35 * alpha);
-  drawArt(ctx, playArt('wraith', mood), w.x, w.y, { angle, alpha });
+  const art = playArt('wraith', mood);
+  drawArt(ctx, art, w.x, w.y, { angle, alpha });
+  if (art.solid) return;
   const look = o.target ? lookAt(w.x, w.y, angle, o.target[0], o.target[1]) : [0, 1];
   ctx.save();
   ctx.globalAlpha *= alpha;
@@ -439,21 +471,22 @@ export function drawParticles(ctx, parts) {
   ctx.restore();
 }
 
-/** A kill's blast: a white flash and a spreading ring. */
+/** A kill's blast: a hard, short flash with a few rays (no ring: the alien's hull pieces fly on as sparks). */
 export function drawBlasts(ctx, blasts) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const b of blasts) {
-    const p = b.t / b.life, k = 1 - p;
-    const flash = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * (0.5 + 0.5 * p));
-    flash.addColorStop(0, `rgba(255,255,255,${k})`); flash.addColorStop(0.35, `rgba(255,200,90,${0.8 * k})`); flash.addColorStop(1, 'rgba(255,80,30,0)');
+    const p = b.t / b.life, k = Math.max(0, 1 - 1.8 * p);
+    const flash = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 0.55);
+    flash.addColorStop(0, `rgba(255,255,255,${k})`); flash.addColorStop(0.3, `rgba(255,210,110,${0.9 * k})`); flash.addColorStop(1, 'rgba(255,80,30,0)');
     ctx.fillStyle = flash;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill();
-    ctx.globalAlpha = k;
-    ctx.strokeStyle = ALIEN_PAINT[b.kind]?.rim ?? '#ffd040';
-    ctx.lineWidth = 2 + 6 * k;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (0.3 + 0.9 * p), 0, 7); ctx.stroke();
-    ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.55, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(255,240,200,${k})`;
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.047 + b.x, r0 = b.r * 0.15, r1 = b.r * (0.35 + 0.5 * p);
+      ctx.beginPath(); ctx.moveTo(b.x + Math.cos(a) * r0, b.y + Math.sin(a) * r0); ctx.lineTo(b.x + Math.cos(a) * r1, b.y + Math.sin(a) * r1); ctx.stroke();
+    }
   }
   ctx.restore();
 }
