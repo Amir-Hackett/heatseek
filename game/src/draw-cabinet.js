@@ -14,8 +14,9 @@ export const SCENES = {
   title: { cam: CAM, head: { pos: [1.75, 0.6, -0.6], yaw: -0.95, pitch: 0.3, roll: 0.12, scale: 1.85, jaw: 0.72, squint: 0.7, fire: 1.3 },
     ship: { pos: [-0.55, -0.62, 2.1], yaw: -0.72, pitch: 0.4, roll: 0.55, scale: 1.05, heat: 1 } },
   // Seized: jaws shut on the crumpled fighter, still bright and sparking, the eyes gleeful.
-  fed: { cam: CAM, head: { pos: [-1.7, 0.35, 0], yaw: 0.5, pitch: 0.1, roll: -0.05, scale: 1.5, jaw: 0.12, squint: -0.3, glee: 1, fire: 1.2, look: [0, 0, 1] },
-    ship: { yaw: 0.5 + Math.PI / 2 - 0.3, pitch: 0.35, roll: 0.6, scale: 1.15, heat: 1, crumple: 0.7 }, held: [0.1, -0.3, 0.86] },
+  // (The fighter lies across the jaws facing the camera, nose to the right: yaw and roll a quarter turn each.)
+  fed: { cam: CAM, head: { pos: [-1.85, 0.3, 0], yaw: 0.6, pitch: 0.15, roll: -0.05, scale: 1.5, jaw: 0.14, squint: -0.3, glee: 1, fire: 1.2, look: [0, 0, 1] },
+    ship: { yaw: Math.PI / 2 + 0.2, pitch: 0.15, roll: Math.PI / 2 - 0.45, scale: 1.0, heat: 0.5, crumple: 0.6 }, held: [0.05, -0.3, 0.92] },
   // Shot down: it grins down at the wreck tumbling away below.
   gloat: { cam: CAM, head: { pos: [-1.9, 0.65, 0], yaw: 0.6, pitch: 0.5, roll: 0.05, scale: 1.4, jaw: 0.45, squint: 0.2, glee: 1, fire: 1 },
     ship: { pos: [-0.75, -1.05, 1.3], yaw: 1.1, pitch: 0.9, roll: 2.3, scale: 0.75, heat: 0.6, crumple: 1 } },

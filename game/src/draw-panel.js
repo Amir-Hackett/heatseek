@@ -1,10 +1,10 @@
 // The instrument panel: one dark band of large drawn values across the top (score, heat and its meter, time, the
 // sector as "n OF 4"), the shields and the vent at the bottom left, what a new sector brings at the bottom right.
 // Small cyan labels, white values, yellow and orange for heat and score gain, the sector's own colour for its name.
-import { W, H, ZONES, MAX_HEAT, VENT, HEARTS, heatMultiplier } from './rules.js';
+import { W, H, ZONES, MAX_HEAT, HEARTS, heatMultiplier } from './rules.js';
 import { secondsLeft } from './run.js';
 import { PANEL_H, newsShows, clockLook } from './heat-score.js';
-import { letter, textWidth } from './draw-neon.js';
+import { letter, textWidth, bloom } from './draw-neon.js';
 import { drawArt, playArt } from './draw-cast.js';
 import { SKY } from './draw-scene.js';
 
@@ -32,13 +32,20 @@ export function drawPanel(ctx, run, clock) {
   const ly = 15, vy = 44;
   const label = (text, x, align = 'left') => letter(ctx, text, x, ly, 11, { fill: '#7af6ff', ink: null, align, wide: 1.1 });
   label('SCORE', 20);
-  letter(ctx, num(run.score), 20, vy, 28, { fill: ['#ffffff', '#ffe070'], wide: 1.05 });
-  label('HEAT', 330);
-  const hw = letter(ctx, `x${heatMultiplier(heat)}`, 330, vy, 28, { fill: hot ? ['#ffffff', '#ff8a1a'] : heat ? ['#ffffff', '#ff6ad8'] : '#ffffff', glow: hot ? 'rgba(255,120,30,0.8)' : null, glowBlur: 12 });
+  letter(ctx, num(run.score), 20, vy, 26, { fill: ['#ffffff', '#ffe070'], wide: 1.05 });
+  // Heat is the star of the panel: the largest value, and its meter, blazing when hot.
+  label('HEAT', 316);
+  if (hot) bloom(ctx, 420, vy, 150, '#ff7a20', 0.25 + 0.05 * (heat - 5));
+  const hw = letter(ctx, `x${heatMultiplier(heat)}`, 316, vy, 36, { fill: hot ? ['#ffffff', '#ffb040', '#ff6a10'] : heat ? ['#ffffff', '#ff6ad8'] : '#ffffff', glow: hot ? 'rgba(255,120,30,0.95)' : heat ? 'rgba(255,74,216,0.6)' : null, glowBlur: hot ? 20 : 10 });
+  ctx.save();
   for (let i = 0; i < MAX_HEAT; i++) {
-    ctx.fillStyle = i < heat ? (i >= 4 ? '#ff8a1a' : '#ff4ad8') : '#241a40';
-    ctx.beginPath(); ctx.roundRect(330 + hw + 14 + i * 13, vy - 13, 9, 26, 3); ctx.fill();
+    const on = i < heat;
+    ctx.fillStyle = on ? (i >= 4 ? '#ffb040' : '#ff4ad8') : '#241a40';
+    ctx.shadowColor = on ? (i >= 4 ? '#ff7a20' : '#ff4ad8') : 'transparent';
+    ctx.shadowBlur = on ? 10 : 0;
+    ctx.beginPath(); ctx.roundRect(316 + hw + 14 + i * 15, vy - 16, 11, 32, 3); ctx.fill();
   }
+  ctx.restore();
 
   // The countdown: in the last 10 s the brightest value here, swelling at every second.
   const left = secondsLeft(run);
@@ -51,11 +58,11 @@ export function drawPanel(ctx, run, clock) {
   letter(ctx, ZONES[run.zone].name, W - 20, vy, fresh ? 24 : 22, { fill: fresh && Math.floor(clock * 6) % 2 ? '#ffffff' : accent, align: 'right', wide: 1.05, glow: fresh ? accent : null, glowBlur: 14 });
 
   // Bottom left, on a dark plate so fire falling past never blurs it: shields as copies of the fighter, and the vent.
+  // The vent's prompt rides beside the fighter; down here only its state while it cannot be used.
   const ready = run.ship.ventCd <= 0;
-  const bank = VENT.bankPerHeat * (heat * (heat + 1)) / 2 * ZONES[run.zone].scoreX;
-  const vent = run.ship.ventT > 0 ? 'VENTING' : !ready ? 'COOLING' : heat ? `↓ VENT +${num(bank)}` : '↓ VENT READY';
+  const vent = run.ship.ventT > 0 ? 'VENTING' : !ready ? 'COOLING' : '';
   const vx = 30 + HEARTS * 44;
-  const vw = textWidth(vent, 16, 0.2, 1);
+  const vw = vent ? textWidth(vent, 16, 0.2, 1) : -12;
   ctx.save();
   ctx.globalAlpha = 0.7;
   ctx.fillStyle = '#04010c';
@@ -64,7 +71,7 @@ export function drawPanel(ctx, run, clock) {
   for (let i = 0; i < HEARTS; i++) {
     drawArt(ctx, playArt('fighter', 0), 34 + i * 44, H - 27, { k: 0.3, alpha: i < run.hearts ? 1 : 0.22 });
   }
-  letter(ctx, vent, vx, H - 27, 16, { fill: ready && heat ? ['#ffffff', '#ffe070'] : '#7af6ff', wide: 1, alpha: ready ? 1 : 0.55 });
+  if (vent) letter(ctx, vent, vx, H - 27, 16, { fill: '#7af6ff', wide: 1, alpha: 0.7 });
 
   // What the new sector brings: one line at the bottom edge, never while the Wraith is warning, locking or striking.
   if (newsShows(run)) {

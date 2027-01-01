@@ -218,7 +218,13 @@ vec3 shade(vec3 p, vec3 n, vec3 v, float m) {
     vec3 alb = mix(vec3(0.5, 0.55, 0.65), vec3(0.6, 0.35, 0.2), uHeat);
     float sp = pow(max(dot(n, H), 0.0), 40.0) * dif;
     col = alb * (keyC * dif + 0.1) * ao + sp * 0.8 + alb * fire * 1.5 + hotColour(0.35 + 0.6 * (1.0 - fres)) * uHeat * (0.9 + 1.2 * fres);
-    if (uCrumple > 0.0) col += hotColour(0.5) * smoothstep(0.5, 0.95, sin(p.x * 40.0 / uShipScale) * sin(p.z * 30.0 / uShipScale)) * 2.5 * uCrumple;
+    if (uCrumple > 0.0) {
+      // Crumpled: scorched dark metal, glossy where it is bent, with a net of cracks burning through it.
+      vec3 ps = tr(uShipRot) * (p - uShipPos) / uShipScale;
+      float net = abs(sin(ps.x * 23.0 + 3.0 * sin(ps.z * 11.0)) * sin(ps.z * 19.0 + 2.0 * sin(ps.x * 17.0)));
+      vec3 burnt = vec3(0.07, 0.05, 0.06) * (keyC * dif * 2.0 + 0.2) * ao + sp * 0.9 + vec3(0.9, 0.3, 0.1) * fire * 0.8;
+      col = mix(col, burnt, min(1.0, uCrumple * 1.6)) + hotColour(0.55) * 3.0 * smoothstep(0.16, 0.02, net) * uCrumple;
+    }
     col += vec3(0.6, 0.9, 1.0) * rim * 0.6;
   } else if (m < 6.5) {
     float sp = pow(max(dot(n, H), 0.0), 80.0);

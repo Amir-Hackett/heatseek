@@ -6,9 +6,9 @@ export const RUN_SECONDS = 60;
 
 // The four sectors: each adds a new kind of hunter or a new rule, not only more speed.
 export const ZONES = [
-  { name: 'THE RIM', short: 'RIM', from: 0, sparkEvery: 1.1, diveEvery: 2.5, divers: 1, pace: 0.85, scoreX: 1 },
-  { name: 'NEBULA', short: 'NEBULA', from: 20, sparkEvery: 1.0, diveEvery: 2.1, divers: 1, pace: 0.95, scoreX: 1 },
-  { name: 'DEEP VOID', short: 'DEEP VOID', from: 40, sparkEvery: 0.8, diveEvery: 1.8, divers: 1, pace: 1.08, scoreX: 1 },
+  { name: 'THE RIM', short: 'RIM', from: 0, sparkEvery: 1.15, diveEvery: 2.6, divers: 1, pace: 0.85, scoreX: 1 },
+  { name: 'NEBULA', short: 'NEBULA', from: 20, sparkEvery: 0.95, diveEvery: 2.1, divers: 1, pace: 0.95, scoreX: 1 },
+  { name: 'DEEP VOID', short: 'DEEP VOID', from: 40, sparkEvery: 0.76, diveEvery: 1.8, divers: 1, pace: 1.08, scoreX: 1 },
   { name: 'BLACKOUT', short: 'BLACKOUT', from: 50, sparkEvery: 0.34, diveEvery: 1.2, divers: 2, pace: 1.22, scoreX: 2 },
 ];
 

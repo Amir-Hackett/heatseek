@@ -213,15 +213,19 @@ export function labelSpot(run) {
   const ship = run.ship;
   const text = ship.heat ? `x${ship.heat + 1}` : 'YOU';
   const size = ship.heat ? 26 : 18;
-  const w = textWidth(text, size, 0.22);
+  // The one vent prompt rides under it, where the player is looking (not while a call to act says it instead).
+  const bank = VENT.bankPerHeat * (ship.heat * (ship.heat + 1)) / 2 * ZONES[run.zone].scoreX;
+  const vent = ship.heat && ship.ventCd <= 0 && ship.ventT <= 0 && !callout(run) ? `↓ VENT +${bank}` : null;
+  const w = Math.max(textWidth(text, size, 0.22), vent ? textWidth(vent, 13, 0.22, 1) : 0);
+  const low = vent ? 30 : 0;
   const first = ship.x > W - 190 ? -1 : 1;
   for (const side of [first, -first]) {
     const x = ship.x + side * 78;
-    const box = side > 0 ? { x0: x - 4, y0: SHIP.y - 2 - size, x1: x + w + 4, y1: SHIP.y - 2 + size } : { x0: x - w - 4, y0: SHIP.y - 2 - size, x1: x + 4, y1: SHIP.y - 2 + size };
+    const box = side > 0 ? { x0: x - 4, y0: SHIP.y - 2 - size, x1: x + w + 4, y1: SHIP.y - 2 + size + low } : { x0: x - w - 4, y0: SHIP.y - 2 - size, x1: x + 4, y1: SHIP.y - 2 + size + low };
     if (box.x0 < 2 || box.x1 > W - 2) continue;
     const reach = DROP.r + 10;
     if (run.drops.some((d) => overlaps(box, { x0: d.x - reach, y0: d.y - reach, x1: d.x + reach, y1: d.y + reach }))) continue;
-    return { x, align: side > 0 ? 'left' : 'right', box, text, size };
+    return { x, align: side > 0 ? 'left' : 'right', box, text, size, vent };
   }
   return null;
 }

@@ -64,7 +64,7 @@ export function spawnHorde(run) {
 const ease = (p) => (p < 0 ? 0 : p > 1 ? 1 : p * p * (3 - 2 * p));
 
 /** How far above its place an alien warps in, and how long the warp (in and out) takes. */
-const WARP_DROP = 24, WARP_IN = 0.35, WARP_OUT = 0.3;
+const WARP_DROP = 16, WARP_IN = 0.35, WARP_OUT = 0.3;
 /** How solid an alien is: fading in as it warps in, fading out as it makes way for the Wraith; 1 otherwise. An alien
  *  is only hit once it is solid enough to be seen. */
 export function warpOf(e) {
@@ -87,7 +87,7 @@ export function moveHorde(run, dt) {
     // The horde makes way for the Wraith: ranks under its face warp out (and warp back in once it is gone).
     if ((e.state === 'hold' || e.state === 'enter') && underWraith(f, e.x, e.y)) { e.state = 'flee'; e.t = 0; }
     if (e.state === 'flee') {
-      e.y -= 30 * dt;
+      // It warps out where it stands.
     } else if (e.state === 'enter') {
       if (e.ex === null) { e.ex = slot.x; e.ey = slot.y - WARP_DROP; }
       const p = ease(e.t / 1.25);
@@ -136,7 +136,7 @@ function spread(run, dt) {
   }
 }
 /** The room each alien keeps round it, px (centre to centre). */
-const SPREAD = { x: 104, y: 86 };
+const SPREAD = { x: 120, y: 92 };
 
 /** The hunters lock on: divers, and the whole horde once the fighter runs at x6 or hotter. Their eyes go white. */
 export function lockedOn(run, e) {
@@ -152,6 +152,9 @@ function tilt(e, dt, ship) {
   const vy = (e.y - e.ly) / dt;
   e.lx = e.x;
   e.ly = e.y;
+  // Its speed, for the trail a diver leaves (smoothed, drawn only).
+  e.vx = (e.vx ?? 0) + (vx - (e.vx ?? 0)) * 0.3;
+  e.vy = (e.vy ?? 0) + (vy - (e.vy ?? 0)) * 0.3;
   let want = 0;
   if (e.state === 'dive' && Math.hypot(vx, vy) > 40) {
     const deg = (Math.atan2(vx, Math.abs(vy)) * 180) / Math.PI;

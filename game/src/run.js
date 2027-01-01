@@ -144,7 +144,7 @@ function popHunter(run, e) {
  *  fighter runs. */
 function kaboom(run, x, y, kind) {
   const h = run.ship.heat;
-  run.blasts.push({ x, y, t: 0, life: 0.34 + 0.03 * h, r: 56 + 9 * h, kind });
+  run.blasts.push({ x, y, t: 0, life: 0.4 + 0.04 * h, r: 60 + 12 * h, kind });
   if (run.blasts.length > 8) run.blasts.shift();
   burst(run, x, y, 20 + 3 * h, 'hunter', 260 + 24 * h);
   burst(run, x, y, 7 + Math.floor(h / 2), kind, 170 + 14 * h, true);

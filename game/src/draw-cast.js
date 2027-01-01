@@ -358,7 +358,8 @@ function fireSprite(kind) {
   g.setTransform(k, 0, 0, k, 20 * k, 24 * k);
   // A dark halo first, so fire reads on any sky; then the solid shape.
   g.save(); g.filter = 'blur(3px)'; g.globalAlpha = 0.55; trace(g, poly); g.lineWidth = 6; g.strokeStyle = '#000000'; g.stroke(); g.restore();
-  if (kind === 'drip') paintBody(g, poly, { light: '#f8ffb0', base: '#c8ff2a', dark: '#4a8a00', ink: '#102000', ow: 1.2, shade: 0, gloss: 0.6, rim: '#ffffff', rw: 0.8 });
+  // All enemy fire is one danger colour, red; only the heat cores (the pickups) are mint, and diamonds.
+  if (kind === 'drip') paintBody(g, poly, { light: '#ffd0c8', base: '#ff3a3a', dark: '#8a0014', ink: '#1a0004', ow: 1.2, shade: 0, gloss: 0.6, rim: '#ffffff', rw: 0.8 });
   else paintBody(g, poly, { light: '#ffffff', base: '#ff3a4a', dark: '#8a0010', ink: '#2a0004', ow: 1.2, shade: 0, rim: '#ffd0d0', rw: 0.8 });
   if (kind !== 'drip') { g.fillStyle = '#ffffff'; trace(g, poly.map(([x, y]) => [x * 0.35, y * 0.55])); g.fill(); }
   a = { c, k };
@@ -366,13 +367,13 @@ function fireSprite(kind) {
   return a;
 }
 
-/** Alien fire: a red plasma spike or a lime acid drop, with a streak of light behind it. */
+/** Alien fire: a red plasma spike or a red acid drop, with a streak of light behind it. */
 export function drawHazard(ctx, h) {
   const a = fireSprite(h.kind);
   if (!QUALITY.low) {
     ctx.save();
     ctx.globalAlpha = 0.35;
-    ctx.strokeStyle = h.kind === 'drip' ? '#c8ff2a' : '#ff3a4a';
+    ctx.strokeStyle = '#ff3a4a';
     ctx.lineWidth = 4;
     ctx.lineCap = 'round';
     const d = Math.hypot(h.vx, h.vy) || 1;

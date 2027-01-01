@@ -68,12 +68,28 @@ export function drawLock(ctx, run, clock) {
   if (!w || (w.state !== 'warn' && w.state !== 'lock')) return;
   const march = Math.floor(clock * 14);
   ctx.save();
-  ctx.fillStyle = '#ff2a3a';
+  // The strike lane: a broad red band from its jaws down to the fighter, brighter as the lock closes, with chevrons
+  // marching down it.
+  const pts = [[w.x, w.y + 60], ...strikeLine(run)];
+  const half = 46;
+  ctx.globalAlpha = 0.3 + 0.4 * w.lock;
+  const band = ctx.createLinearGradient(0, w.y, 0, SHIP.y);
+  band.addColorStop(0, 'rgba(255,40,60,0.2)'); band.addColorStop(1, 'rgba(255,40,60,1)');
+  ctx.fillStyle = band;
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x - half * (0.4 + 0.6 * i / pts.length), y) : ctx.moveTo(x - half * 0.4, y)));
+  for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(pts[i][0] + half * (0.4 + 0.6 * i / pts.length), pts[i][1]);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#ff2a3a';
   ctx.shadowColor = '#ff2a3a';
   ctx.shadowBlur = 10;
+  ctx.lineWidth = 5;
+  ctx.lineJoin = 'round';
   strikeLine(run).forEach(([x, y], i) => {
-    ctx.globalAlpha = (i + march) % 3 === 0 ? 1 : 0.45;
-    ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill();
+    ctx.globalAlpha = (i + march) % 3 === 0 ? 1 : 0.4;
+    const s = 10 + 8 * (i / 12);
+    ctx.beginPath(); ctx.moveTo(x - s, y - s * 0.6); ctx.lineTo(x, y + s * 0.2); ctx.lineTo(x + s, y - s * 0.6); ctx.stroke();
   });
   // The reticle: four red corners closing on the fighter, white once the lock is whole.
   const r = 96 - 30 * w.lock;
@@ -88,6 +104,27 @@ export function drawLock(ctx, run, clock) {
   ctx.restore();
 }
 
+/** Each alien's trail colour (an rgba prefix). */
+const TRAIL = { stalker: 'rgba(255,90,110,', husk: 'rgba(120,255,120,', lancer: 'rgba(190,140,255,' };
+
+/** Speed lines: the hotter the fighter runs, the more streaks rush down past it. */
+function speedStreaks(ctx, heat, clock) {
+  if (heat < 4) return;
+  const n = Math.round((heat - 3) * 7);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) {
+    const x = ((i * 137.5) % W + W) % W;
+    const speed = 900 + (i % 5) * 260;
+    const len = 50 + (i % 4) * 40;
+    const y = ((clock * speed + i * 263) % (H + len)) - len;
+    ctx.strokeStyle = `rgba(255,${180 + (i % 3) * 30},140,${0.06 + 0.02 * (heat - 4)})`;
+    ctx.lineWidth = 1 + (i % 2);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + len); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /** The whole live scene from a run. `hideShip` leaves out the fighter and its bolts (the title's demo). */
 export function drawRunScene(ctx, run, o = {}) {
   const clock = o.clock ?? run.t;
@@ -96,6 +133,7 @@ export function drawRunScene(ctx, run, o = {}) {
   // In play the sector's sky is held darker in the middle, so the ships and the fire stand out.
   drawSpace(ctx, clock, true, run.zone);
   const ship = run.ship;
+  if (!o.hideShip) speedStreaks(ctx, ship.heat, clock);
   const target = [ship.x, SHIP.y];
 
   // Lancer warning lanes: red chevrons marching down the lane where the lunge will land.
@@ -121,6 +159,21 @@ export function drawRunScene(ctx, run, o = {}) {
     const warp = warpOf(e);
     if (warp <= 0) continue;
     if (warp < 1 && e.state === 'enter') bloom(ctx, e.x, e.y, 70, '#c0a0ff', (1 - warp) * 0.8);
+    // A diver streaks: a fading trail of light behind it, along its flight.
+    const v = Math.hypot(e.vx ?? 0, e.vy ?? 0);
+    if (e.state === 'dive' && v > 50) {
+      const len = Math.max(70, Math.min(180, v * 0.4)), ux = e.vx / v, uy = e.vy / v;
+      const tr = ctx.createLinearGradient(e.x, e.y, e.x - ux * len, e.y - uy * len);
+      tr.addColorStop(0, TRAIL[e.kind] + '0.75)'); tr.addColorStop(1, TRAIL[e.kind] + '0)');
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = tr; ctx.lineCap = 'round';
+      for (const [wd, off] of [[34, 0], [10, -16], [10, 16]]) {
+        ctx.lineWidth = wd;
+        ctx.beginPath(); ctx.moveTo(e.x - uy * off, e.y + ux * off); ctx.lineTo(e.x - ux * len - uy * off, e.y - uy * len + ux * off); ctx.stroke();
+      }
+      ctx.restore();
+    }
     ctx.save();
     ctx.globalAlpha = warp;
     drawAlien(ctx, e, e.x, e.y - (e.kick ?? 0) * 60, { locked: lockedOn(run, e), target, heat: o.hideShip ? 0 : ship.heat, t: clock });
@@ -136,6 +189,8 @@ export function drawRunScene(ctx, run, o = {}) {
 
   if (!o.hideShip) {
     if (ship.ventT > 0) drawVent(ctx, ship.x, SHIP.y - 6, VENT.fieldR, ship.ventT / VENT.fieldFor, clock);
+    // Running hot, the fighter blazes: a halo of its own heat round it.
+    if (ship.heat >= 5) bloom(ctx, ship.x, SHIP.y, 80 + 12 * ship.heat, '#ff8a20', 0.2 + 0.08 * (ship.heat - 5));
     drawShip(ctx, ship.x, SHIP.y, { t: clock, heat: ship.heat, bank: ship.bank, blink: ship.inv > 0 && !run.over });
     // The multiplier rides beside the fighter, where the player is looking: it marks the player.
     // It takes the side no heat core is on, and waits unseen while cores pass on both sides.
@@ -143,6 +198,7 @@ export function drawRunScene(ctx, run, o = {}) {
     if (spot) {
       const hot = ship.heat >= 5;
       letter(ctx, spot.text, spot.x, SHIP.y - 2, spot.size, { fill: hot ? ['#ffffff', '#ffb040'] : ship.heat ? '#ff8af0' : '#a0f8ff', align: spot.align, weight: 0.22 });
+      if (spot.vent) letter(ctx, spot.vent, spot.x, SHIP.y + 28, 13, { fill: ['#ffffff', '#ffe070'], align: spot.align, weight: 0.22, wide: 1 });
     }
   }
 
