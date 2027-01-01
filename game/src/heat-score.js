@@ -178,7 +178,9 @@ export function placeMessages(run) {
 }
 
 /** Where the clock starts: however swollen, it ends clear of the sector's name (right-aligned at W - 20). */
-export const clockX = (zone) => Math.min(640, W - 44 - textWidth(ZONES[zone].name, 34, 0.2, 1.05) - textWidth('00', 54, 0.2, 1.2));
+export const clockX = (zone) => Math.min(616, W - 32 - textWidth(ZONES[zone].name, SECTOR_NAME, 0.2, 1.05) - textWidth('00', 54, 0.2, 1.2));
+/** The panel's labels (SCORE, HEAT, TIME, SECTOR n OF 4) and the sector's name, in px. */
+export const PANEL_LABEL = 21, SECTOR_NAME = 31;
 /** The countdown: in the last 10 s the brightest value, swelling each second (never dim). */
 export function clockLook(left) {
   if (left > 10) return { size: 42, fill: '#ffffff', glow: null, alpha: 1 };

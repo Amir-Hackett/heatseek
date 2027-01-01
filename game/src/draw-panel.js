@@ -1,7 +1,7 @@
 // The instrument panel: score, heat, time, sector across the top; shields bottom left; sector news bottom right.
 import { W, H, ZONES, MAX_HEAT, HEARTS, heatMultiplier } from './rules.js';
 import { secondsLeft } from './run.js';
-import { PANEL_H, newsShows, clockLook, clockX } from './heat-score.js';
+import { PANEL_H, PANEL_LABEL, SECTOR_NAME, newsShows, clockLook, clockX } from './heat-score.js';
 import { letter, textWidth, bloom } from './draw-neon.js';
 import { drawVox, playArt } from './draw-ships.js';
 import { SKY } from './draw-scene.js';
@@ -25,13 +25,15 @@ export function drawPanel(ctx, run, clock) {
 
   const heat = run.ship.heat;
   const hot = heat >= 5;
-  // Large enough to read at a glance (and on a phone-sized picture): every value at 1.4 times its old size, and no
-  // small labels (each value says what it is: the score, xN with its meter, the seconds, the sector's name).
-  const vy = 36;
-  letter(ctx, num(run.score), 20, vy, 36, { fill: ['#ffffff', '#ffe070'], wide: 1.05 });
+  // Large enough to read at a glance (and on a phone-sized picture): every value at 1.4 times its old size, every
+  // label 21 px (8 px on a picture shrunk to 382 wide). SCORE and SECTOR sit over their values, HEAT and TIME beside.
+  const vy = 36, label = (text, x, y, align = 'left') => letter(ctx, text, x, y, PANEL_LABEL, { fill: '#7af6ff', align, wide: 1 });
+  label('SCORE', 20, 15);
+  letter(ctx, num(run.score), 20, 44, 34, { fill: ['#ffffff', '#ffe070'], wide: 1.05 });
   // Heat is the star of the panel: the largest value, and its meter, blazing when hot.
-  const hx = 250;
-  if (hot) bloom(ctx, hx + 130, vy, 170, '#ff7a20', 0.25 + 0.05 * (heat - 5));
+  label('HEAT', 222, vy);
+  const hx = 298;
+  if (hot) bloom(ctx, hx + 110, vy, 170, '#ff7a20', 0.25 + 0.05 * (heat - 5));
   const hw = letter(ctx, `x${heatMultiplier(heat)}`, hx, vy - 2, 51, { fill: hot ? ['#ffffff', '#ffb040', '#ff6a10'] : heat ? ['#ffffff', '#ff6ad8'] : '#ffffff', glow: hot ? 'rgba(255,120,30,0.95)' : heat ? 'rgba(255,74,216,0.6)' : null, glowBlur: hot ? 20 : 10 });
   ctx.save();
   for (let i = 0; i < MAX_HEAT; i++) {
@@ -39,7 +41,7 @@ export function drawPanel(ctx, run, clock) {
     ctx.fillStyle = on ? (i >= 4 ? '#ffb040' : '#ff4ad8') : '#241a40';
     ctx.shadowColor = on ? (i >= 4 ? '#ff7a20' : '#ff4ad8') : 'transparent';
     ctx.shadowBlur = on ? 10 : 0;
-    ctx.beginPath(); ctx.roundRect(hx + hw + 14 + i * 20, vy - 18, 15, 40, 3); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(hx + hw + 12 + i * 17, vy - 18, 13, 40, 3); ctx.fill();
   }
   ctx.restore();
 
@@ -50,8 +52,10 @@ export function drawPanel(ctx, run, clock) {
   const fresh = run.zoneT < 2.5 && newsShows(run);
   const secs = String(Math.ceil(left)).padStart(2, '0');
   const tx = clockX(run.zone);
+  label('TIME', tx - 68, vy);
   letter(ctx, secs, tx, vy, look.size, look);
-  letter(ctx, ZONES[run.zone].name, W - 20, vy, fresh ? 34 : 31, { fill: fresh && Math.floor(clock * 6) % 2 ? '#ffffff' : accent, align: 'right', wide: 1.05, glow: fresh ? accent : null, glowBlur: 14 });
+  label(`SECTOR ${run.zone + 1} OF ${ZONES.length}`, W - 20, 15, 'right');
+  letter(ctx, ZONES[run.zone].name, W - 20, 44, SECTOR_NAME, { fill: fresh && Math.floor(clock * 6) % 2 ? '#ffffff' : accent, align: 'right', wide: 1.05, glow: fresh ? accent : null, glowBlur: 14 });
 
   // Bottom left, on a dark plate: the shields, and the vent's state while it cannot be used.
   const ready = run.ship.ventCd <= 0;
