@@ -113,7 +113,9 @@ export function callout(run) {
 }
 
 /** Sizes of the call's lines: one large, the rest smaller. */
-const CALL_SIZE = [26, 18, 16];
+// No line under 21 px (8 px on a picture shrunk to 382 wide), however the call is squeezed to fit.
+const CALL_SIZE = [30, 22, 21];
+const MIN_TEXT = 21;
 
 /** Where every message goes this frame: each in the nearest free place, touching nothing. */
 export function placeMessages(run) {
@@ -125,25 +127,29 @@ export function placeMessages(run) {
     let sizes = c.lines.map((_, i) => CALL_SIZE[Math.min(i, 2)]);
     const widest = (z) => Math.max(...c.lines.map(([t], i) => textWidth(t, z[i], 0.22, 1))) + 12;
     const room = f ? Math.max(f.x0, W - f.x1) - 26 : W - 32;
-    if (widest(sizes) > room) sizes = sizes.map((z) => z * Math.max(0.5, room / widest(sizes)));
+    if (widest(sizes) > room) sizes = sizes.map((z) => Math.max(MIN_TEXT, z * Math.max(0.5, room / widest(sizes))));
     // The free place nearest the anchor, out of the fighter's lane; else shrink a step and look again.
     const lane = { x0: run.ship.x - 70, y0: PANEL_H, x1: run.ship.x + 70, y1: H };
     const full = sizes;
     let wide, tall, best = null, ax, ay;
-    for (const k of [1, 0.85, 0.72, 0.62]) {
-      sizes = full.map((z) => z * k);
-      wide = widest(sizes);
-      tall = sizes.reduce((s, z) => s + z * 1.6, 0);
-      // Beside the fighter, where the eye already is.
-      ax = run.ship.x < W / 2 ? run.ship.x + 84 : run.ship.x - 84 - wide;
-      ay = SHIP.y - 110 - tall;
-      for (let y = PANEL_H + 6; y <= H - 56 - tall; y += 12) {
-        for (let x = 8; x <= W - 8 - wide; x += 16) {
-          const d = Math.hypot(x - ax, (y - ay) * 1.5);
-          if (best && d >= best.d) continue;
-          const b = { x0: x, y0: y, x1: x + wide, y1: y + tall };
-          if (!overlaps(b, lane) && !busy.some((q) => overlaps(b, q))) best = { x, y, d };
+    // Clear of everything if it can be; else over aliens, never over the Wraith or the fighter's lane.
+    for (const blocks of [busy, f ? [f] : []]) {
+      for (const k of [1, 0.85, 0.72, 0.62]) {
+        sizes = full.map((z) => Math.max(MIN_TEXT, z * k));
+        wide = widest(sizes);
+        tall = sizes.reduce((s, z) => s + z * 1.6, 0);
+        // Beside the fighter, where the eye already is.
+        ax = run.ship.x < W / 2 ? run.ship.x + 84 : run.ship.x - 84 - wide;
+        ay = SHIP.y - 110 - tall;
+        for (let y = PANEL_H + 6; y <= H - 56 - tall; y += 12) {
+          for (let x = 8; x <= W - 8 - wide; x += 16) {
+            const d = Math.hypot(x - ax, (y - ay) * 1.5);
+            if (best && d >= best.d) continue;
+            const b = { x0: x, y0: y, x1: x + wide, y1: y + tall };
+            if (!overlaps(b, lane) && !blocks.some((q) => overlaps(b, q))) best = { x, y, d };
+          }
         }
+        if (best) break;
       }
       if (best) break;
     }
@@ -159,7 +165,7 @@ export function placeMessages(run) {
   }
   // Newest first: the latest news gets the best place.
   for (const p of [...run.popups].reverse()) {
-    const size = Math.min(p.size, 20);
+    const size = Math.max(21, Math.min(p.size, 24));
     const w2 = textWidth(p.text, size, 0.2, 1) / 2 + 6;
     const h2 = size * 0.5 + 6;
     const x = Math.max(w2 + 8, Math.min(W - w2 - 8, p.x));
@@ -176,24 +182,28 @@ export function placeMessages(run) {
 }
 
 /** Where the clock starts: however swollen, it ends clear of the sector's name (right-aligned at W - 20). */
-export const clockX = (zone) => Math.min(640, W - 44 - textWidth(ZONES[zone].name, 24, 0.2, 1.05) - textWidth('00', 39, 0.2, 1.2));
+export const clockX = (zone) => Math.min(616, W - 32 - textWidth(ZONES[zone].name, SECTOR_NAME, 0.2, 1.05) - textWidth('00', 54, 0.2, 1.2));
+/** The panel's labels (SCORE, HEAT, TIME, SECTOR n OF 4) and the sector's name, in px. */
+export const PANEL_LABEL = 21, SECTOR_NAME = 31;
 /** The countdown: in the last 10 s the brightest value, swelling each second (never dim). */
 export function clockLook(left) {
-  if (left > 10) return { size: 30, fill: '#ffffff', glow: null, alpha: 1 };
+  if (left > 10) return { size: 42, fill: '#ffffff', glow: null, alpha: 1 };
   const into = Math.ceil(left) - left;
   const swell = left > 0 ? Math.max(0, 1 - into / 0.35) : 0;
-  return { size: 31 + 8 * swell, fill: ['#ffffff', '#fff4b0'], glow: 'rgba(255,50,60,0.95)', glowBlur: 14 + 10 * swell, alpha: 1 };
+  return { size: 43 + 11 * swell, fill: ['#ffffff', '#fff4b0'], glow: 'rgba(255,50,60,0.95)', glowBlur: 14 + 10 * swell, alpha: 1 };
 }
 
+/** The size of the vent prompt under the fighter's label. */
+export const LABEL_VENT = 21;
 /** The fighter's label ("YOU" or xN, and the vent prompt): beside it, never under a core. */
 export function labelSpot(run) {
   const ship = run.ship;
   const text = ship.heat ? `x${ship.heat + 1}` : 'YOU';
-  const size = ship.heat ? 26 : 18;
+  const size = ship.heat ? 26 : 22;
   const bank = VENT.bankPerHeat * (ship.heat * (ship.heat + 1)) / 2 * ZONES[run.zone].scoreX;
   const vent = ship.heat && ship.ventCd <= 0 && ship.ventT <= 0 && !callout(run) ? `↓ VENT +${bank}` : null;
-  const w = Math.max(textWidth(text, size, 0.22), vent ? textWidth(vent, 13, 0.22, 1) : 0);
-  const low = vent ? 30 : 0;
+  const w = Math.max(textWidth(text, size, 0.22), vent ? textWidth(vent, LABEL_VENT, 0.22, 1) : 0);
+  const low = vent ? 40 : 0;
   const first = ship.x > W - 190 ? -1 : 1;
   for (const side of [first, -first]) {
     const x = ship.x + side * 78;

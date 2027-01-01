@@ -6,7 +6,7 @@ import { drawRunScene, drawSpace } from './draw-scene.js';
 import { drawPanel } from './draw-panel.js';
 import { drawTitle, drawGameOver } from './draw-cabinet.js';
 import { prepareShot } from './shots.js';
-import { prewarm, QUALITY } from './draw-cast.js';
+import { prewarm, QUALITY } from './draw-ships.js';
 import { unlockSound, playSfx, toggleMute } from './sfx.js';
 import { startMusic, musicFollows } from './music.js';
 
@@ -113,7 +113,7 @@ function frame(ts) {
   render();
   const took = performance.now() - t0;
   // Play frames are rendered ahead, a few milliseconds a frame, while the title is up.
-  if (!warm) warm = prewarm(app.mode === 'title' ? 8 : 3);
+  if (!warm) warm = prewarm(app.mode === 'title' ? 2 : 1);
   else if (app.mode === 'play') {
     perf.frames++;
     perf.avg += (took - perf.avg) * 0.02;

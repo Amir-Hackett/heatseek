@@ -1,119 +1,24 @@
-// Hulls: every ship as smooth outlines, the same ones the art fills and the hit test reads (a hit is what is drawn).
+// Hulls: what is hit. Every ship is hit on the silhouette of its cubes as drawn (the fighter on its core); fire on
+// small solid shapes.
+import { modelFor, poseFor, visibleFaces, silhouette, merge, SCALE, DIST, WRAITH_OPEN } from './voxels.js';
+export { SCALE };
 
-// ---- The Wraith: a face. Units: about 300 wide and 280 tall, centred on the bridge of its nose. ----
-
-/** Its moods: how wide the jaw hangs (0 shut .. 1 wide) and how low the brow sits over the eyes. */
-export const WRAITH_MOODS = {
-  hunt: { open: 0.35, squint: 0 },
-  lock: { open: 0.7, squint: 5 },
-  strike: { open: 1, squint: -3 },
-  hurt: { open: 0.15, squint: 10 },
-  feed: { open: 0.9, squint: 8 },
-};
+/** The Wraith's moods (each hangs its jaw open a different number of rows). */
+export const WRAITH_MOODS = WRAITH_OPEN;
 
 /** The mood a Wraith wears now. */
 export function wraithMood(w) {
   if (!w) return 'hunt';
   if (w.fed > 0) return 'feed';
-  if (w.flash > 0) return 'hurt';
+  // Locked on or striking, it holds its jaws open under fire; otherwise a hit makes it flinch them shut.
   if (w.state === 'lock') return 'lock';
   if (w.state === 'strike') return 'strike';
+  if (w.flash > 0) return 'hurt';
   return 'hunt';
 }
 
-/** The Wraith's parts for a mood. */
-export function wraithParts(mood = 'hunt') {
-  const open = (WRAITH_MOODS[mood] ?? WRAITH_MOODS.hunt).open;
-  const drop = 34 * open;
-  const head = sym([
-    [0, -100, 1], [14, -80], [44, -90], [92, -112], [150, -104, 1], [106, -86], [100, -64], [140, -22, 1], [104, -8],
-    [88, 18], [64, 42], [34, 54], [0, 58],
-  ]);
-  const maw = sym([[0, 36], [50, 36], [70, 52 + drop * 0.4], [58, 70 + drop], [0, 78 + drop]], 2);
-  const jaw = sym([
-    [0, 80 + drop], [46, 72 + drop], [72, 50 + drop * 0.6], [84, 26], [98, 34], [94, 72 + drop * 0.8],
-    [62, 108 + drop], [26, 124 + drop], [0, 130 + drop, 1],
-  ]);
-  const upper = [];
-  for (const [x, len, w] of [[42, 44, 15], [24, 22, 10], [8, 16, 8]]) {
-    for (const s of [-1, 1]) upper.push(fang(s * x - w / 2, s * x + w / 2, 50, s * (x - 2), 50 + len * (0.7 + 0.3 * open)));
-  }
-  const lower = [];
-  for (const [x, len, w] of [[56, 34, 14], [32, 20, 10], [14, 14, 8]]) {
-    const y = 76 + drop - (x > 50 ? 8 : 2);
-    for (const s of [-1, 1]) lower.push(fang(s * x - w / 2, s * x + w / 2, y, s * (x - 1), y - len * (0.7 + 0.3 * open)));
-  }
-  return { head, maw, jaw, upper, lower, drop };
-}
-
-/** The right eye: a slanted blade. */
-export const WRAITH_EYE = smooth([[10, -14, 1], [40, -38], [96, -60, 1], [74, -24], [38, -6]], 3);
-/** The brow over each eye: a heavy ridge angled down to the middle, the scowl. */
-export const WRAITH_BROW = smooth([[2, -28, 1], [52, -60], [104, -80, 1], [108, -62], [56, -46], [12, -18, 1]], 2);
-/** Where each pupil rests (right eye), and how far it may travel toward its prey. */
-export const WRAITH_PUPIL = { x: 50, y: -32, reach: 14 };
-/** What is hit: the solid head's silhouette in play (right half, crest to chin), traced from its render, by mood. */
-const WR_TOP = [[0, -116], [5, -96], [10, -71], [13, -66], [19, -61], [39, -54], [47, -54], [59, -59], [108, -96], [114, -96],
-  [126, -91], [124, -86], [86, -41], [89, -31], [88, -21], [73, -11], [74, 9], [85, 34], [85, 49], [81, 64], [72, 74]];
-const WR_JAW = {
-  hunt: [[46, 79], [46, 89], [42, 104], [27, 119], [8, 129], [0, 157]],
-  lock: [[45, 84], [46, 104], [40, 124], [28, 139], [8, 149], [0, 179]],
-  strike: [[45, 84], [46, 109], [42, 129], [27, 154], [7, 169], [0, 193]],
-  hurt: [[46, 79], [45, 89], [38, 99], [9, 114], [0, 141]],
-  feed: [[45, 84], [46, 104], [41, 129], [27, 149], [7, 164], [0, 189]],
-};
-
-// ---- The fighter: a sharp dart with swept wings and twin engines, its nose up the screen. ----
-export const FIGHTER_HULL = sym([[0, -70, 1], [9, -50], [13, -24], [18, -10], [68, 22, 1], [66, 34, 1], [34, 28], [26, 46, 1], [12, 48], [0, 42]], 3);
-/** The fuselage core: fire must touch it to cost a shield (a graze of a wing or
- *  the nose is forgiven). */
-export const FIGHTER_CORE = sym([[0, -44, 1], [11, -30], [16, -10], [20, 10], [20, 40, 1], [0, 40]], 3);
-export const FIGHTER_CANOPY = sym([[0, -46], [6, -36], [6, -18], [0, -12]], 3);
-
-// ---- The horde. Each faces down the screen, at the fighter. ----
-
-/** Stalker: a red manta. */
-export const STALKER = {
-  hull: sym([[0, -30], [10, -44], [18, -64, 1], [20, -38], [26, -22], [48, -30], [80, -46, 1], [66, -14], [42, 12], [24, 30], [10, 42], [0, 46, 1]], 3),
-  eyes: [{ x: 0, y: 14, poly: smooth([[-20, 14, 1], [-8, 2], [8, 2], [20, 14, 1], [8, 24], [-8, 24]], 2), reach: 6 }],
-  seams: [[[22, -14], [62, -22]], [[-22, -14], [-62, -22]], [[18, 4], [46, -2]], [[-18, 4], [-46, -2]]],
-};
-
-/** Husk: an armoured pod. */
-export const HUSK = {
-  hull: sym([[0, -54], [32, -50], [56, -30], [62, 0], [54, 28], [32, 48], [12, 56], [0, 58]], 3),
-  eyes: [{ x: 0, y: 4, poly: smooth([[-42, 6, 1], [-20, -6], [20, -6], [42, 6, 1], [20, 14], [-20, 14]], 2), reach: 18 }],
-  mouth: smooth([[-30, 30, 1], [-18, 36], [-8, 30], [0, 38], [8, 30], [18, 36], [30, 30, 1], [18, 46], [-18, 46]], 1),
-  plates: [[[-50, -22], [50, -22]], [[-30, -48], [-40, -24]], [[30, -48], [40, -24]], [[0, -54], [0, -22]]],
-};
-
-/** Lancer: a white spearhead. */
-export const LANCER = {
-  hull: sym([[0, -46], [12, -42], [18, -16], [20, 8], [14, 36], [0, 66, 1]], 3),
-  fins: smooth(mirror([[0, -30], [20, -30], [56, -58, 1], [46, -20], [20, 10], [0, 10]]), 2),
-  eyes: [{ x: 0, y: 2, poly: smooth([[-17, -4, 1], [17, -4, 1], [13, 8, 1], [-13, 8, 1]], 1), reach: 10 }],
-};
-
-export const ALIENS = { stalker: STALKER, husk: HUSK, lancer: LANCER };
-
-/** Px per unit in play. */
-export const SCALE = { fighter: 0.88, wraith: 1.13, stalker: 0.76, husk: 0.98, lancer: 1.06 };
-/** A tilt step's turn in radians. */
-export const TILT = { alien: 0.2, wraith: 0.05, fighter: 0.06 };
-
-/** The outlines that make up a ship's silhouette, in units (the fighter's hit silhouette is its core only). */
-export function outlinesOf(kind, mood = 'hunt') {
-  if (kind === 'fighter') return [FIGHTER_CORE];
-  if (kind === 'wraith') return [mirror([...WR_TOP, ...(WR_JAW[mood] ?? WR_JAW.hunt)])];
-  const a = ALIENS[kind];
-  return kind === 'lancer' ? [a.fins, a.hull] : [a.hull];
-}
-
-/** An outline placed: turned by `angle` and scaled by `s` (px per unit). */
-export function placed(poly, angle, s) {
-  const c = Math.cos(angle), n = Math.sin(angle);
-  return poly.map(([x, y]) => [(x * c - y * n) * s, (x * n + y * c) * s]);
-}
+/** The grid, in px, that hits are tested on. */
+export const GRID = 2;
 
 /** The hit cells of outlines on a `grid` px grid, merged into rectangles. */
 export function rasterize(polys, grid = 2) {
@@ -137,42 +42,23 @@ export function rasterize(polys, grid = 2) {
       }
     }
   }
-  const rects = [];
-  let open = new Map();
-  for (let r = 0; r <= rows; r++) {
-    const next = new Map();
-    if (r < rows) {
-      for (let c = 0; c < cols; c++) {
-        if (!on[r * cols + c]) continue;
-        let e = c;
-        while (e + 1 < cols && on[r * cols + e + 1]) e++;
-        const k = c * 4096 + e;
-        next.set(k, open.get(k) ?? { c, e, r });
-        c = e;
-      }
-    }
-    for (const [k, o] of open) if (!next.has(k)) rects.push([(o.c + c0) * grid, (o.r + r0) * grid, (o.e + 1 + c0) * grid, (r + r0) * grid]);
-    open = next;
-  }
-  let w = 0, h = 0;
-  for (const q of rects) { w = Math.max(w, Math.abs(q[0]), Math.abs(q[2])); h = Math.max(h, Math.abs(q[1]), Math.abs(q[3])); }
-  return { rects, w: 2 * w, h: 2 * h, grid };
+  return merge(on, cols, rows, c0, r0, grid);
 }
 
 const frames = new Map();
 
-/** The turn of a ship at a tilt step, in radians. */
-export function turnOf(kind, step) {
-  return step * (kind === 'wraith' ? TILT.wraith : kind.startsWith('fighter') ? TILT.fighter : TILT.alien);
+/** The faces of a ship as drawn in play, at a tilt step (and the Wraith's mood); the fighter's 'core' is its hit. */
+export function facesOf(kind, step = 0, mood = 'hunt') {
+  const k = kind === 'core' ? 'fighter' : kind;
+  return visibleFaces(modelFor(kind, mood), poseFor(kind, step), SCALE[k], DIST[k]);
 }
 
-/** The hit frame of a ship at a tilt step (and mood). */
+/** The hit frame of a ship at a tilt step (and mood): the fighter is hit on its core, the rest on all they draw. */
 export function hitFrame(kind, step = 0, mood = 'hunt') {
   const k = `${kind}${step}${kind === 'wraith' ? mood : ''}`;
   let f = frames.get(k);
   if (!f) {
-    const s = SCALE[kind.startsWith('fighter') ? 'fighter' : kind];
-    f = rasterize(outlinesOf(kind, mood).map((p) => placed(p, turnOf(kind, step), s)));
+    f = silhouette(facesOf(kind === 'fighter' ? 'core' : kind, step, mood), GRID);
     f.kind = kind;
     f.step = step;
     frames.set(k, f);
@@ -187,15 +73,17 @@ export function alienFrame(e) {
 
 // ---- Fire: small solid shapes, in px. ----
 const capsule = (w, h) => smooth([[-w / 2, -h / 2, 1], [w / 2, -h / 2, 1], [w / 2, h / 2, 1], [-w / 2, h / 2, 1]], 0);
-/** Plasma spike, acid drop, the fighter's bolts. */
-export const FIRE = {
-  bolt: capsule(6, 22),
-  heavy: capsule(10, 28),
-  plasma: smooth([[0, -16, 1], [7, -2], [5, 8], [0, 14, 1], [-5, 8], [-7, -2]], 2),
-  acid: smooth([[0, -14, 1], [8, 0], [9, 7], [0, 13], [-9, 7], [-8, 0]], 3),
-  dot: capsule(1, 1),
-};
-export const SPRITES = Object.fromEntries(Object.entries(FIRE).map(([k, p]) => [k, rasterize([p], 1)]));
+/** Alien fire as little grids of cubes (R red, W white-hot), FIRE_Q px each, centred: hit exactly as drawn. */
+export const FIRE_CELLS = { plasma: ['.R.', 'RWR', 'RWR', 'RWR', 'RWR', '.R.', '.R.'], acid: ['.RR.', 'RWWR', 'RWWR', 'RRRR', '.RR.', '..R.'] };
+export const FIRE_Q = 4.6;
+const cells = (rows) => rows.flatMap((row, r) => [...row].flatMap((ch, i) => {
+  if (ch === '.') return [];
+  const x = (i - row.length / 2) * FIRE_Q, y = (r - rows.length / 2) * FIRE_Q;
+  return [[[x, y], [x + FIRE_Q, y], [x + FIRE_Q, y + FIRE_Q], [x, y + FIRE_Q]]];
+}));
+/** The fighter's bolts, a point, and the alien fire's cells. */
+export const FIRE = { bolt: [capsule(6, 22)], heavy: [capsule(10, 28)], dot: [capsule(1, 1)], plasma: cells(FIRE_CELLS.plasma), acid: cells(FIRE_CELLS.acid) };
+export const SPRITES = Object.fromEntries(Object.entries(FIRE).map(([k, p]) => [k, rasterize(p, 1)]));
 
 /** The shape of a piece of alien fire. */
 export function hazardSprite(h) {
@@ -220,8 +108,6 @@ export function maskGap(a, ax, ay, b, bx, by, limit = Infinity) {
   return best;
 }
 
-// ---- Shape helpers (declarations, hoisted for the outlines above). ----
-
 /** Corner cutting (Chaikin), keeping sharp points. */
 export function smooth(pts, rounds = 3) {
   let p = pts;
@@ -236,24 +122,4 @@ export function smooth(pts, rounds = 3) {
     p = out;
   }
   return p;
-}
-
-/** A symmetric outline from its right half. */
-export function mirror(half) {
-  return [...half, ...half.slice(1, -1).reverse().map(([x, y, s]) => [-x, y, s])];
-}
-
-/** A smooth symmetric outline from its right half. */
-function sym(half, rounds = 3) {
-  return smooth(mirror(half), rounds);
-}
-
-/** The left-hand twin of a right-hand part. */
-export function flip(poly) {
-  return poly.map(([x, y]) => [-x, y]);
-}
-
-/** A fang from a base (x0..x1 at y) to its tip: a sharp, slightly curved triangle. */
-function fang(x0, x1, y, tx, ty) {
-  return smooth([[x0, y], [(x0 + tx) / 2 + (x1 - x0) * 0.15, (y + ty) / 2], [tx, ty, 1], [x1, y]], 2);
 }
