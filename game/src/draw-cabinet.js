@@ -11,8 +11,8 @@ import { bakeSolid, drawSolid, project, solidsOn, worldOf } from './draw-solid.j
 const CAM = { pos: [0, 0, 7], tgt: [0, 0, 0], fov: 0.62 };
 export const SCENES = {
   // The instant before the bite: the Wraith lunges down-left, jaws closing on the white-hot fighter's tail.
-  title: { cam: CAM, head: { pos: [2.75, 0.35, -0.8], yaw: -1.45, pitch: 0.12, roll: 0.05, scale: 1.75, jaw: 0.18, squint: 0.7, fire: 1.3 },
-    ship: { yaw: -2.5, pitch: 1.0, roll: 0.5, scale: 1.9, heat: 1 }, held: [0, -0.3, 0.72], tip: [-0.72, -0.03, -0.42] },
+  title: { cam: CAM, head: { pos: [3.25, 0.62, -0.8], yaw: -1.45, pitch: 0.12, roll: 0.05, scale: 1.75, jaw: 0.18, squint: 0.7, fire: 1.3 },
+    ship: { yaw: -2.5, pitch: 1.0, roll: 0.5, scale: 1.65, heat: 1 }, held: [0, -0.3, 0.72], tip: [-0.72, -0.03, -0.42] },
   // Lost (seized or shot down, the Wraith gets its meal): jaws shut on the fighter snapped in two, burning, eyes gleeful.
   fed: { cam: CAM, head: { pos: [-1.85, 0.55, 0], yaw: 0.75, pitch: 0.15, roll: -0.05, scale: 1.3, jaw: 0.2, squint: -0.3, glee: 1, fire: 1.2, look: [0, 0, 1] },
     ship: { yaw: 1.292, pitch: 1.222, roll: 0.974, scale: 0.95, heat: 0.6, crumple: 1, burn: 0.6 }, held: [0.1, -0.36, 0.82], tip: [0, 0, -0.45] },
@@ -213,10 +213,10 @@ export function drawTitle(ctx, demo, clock) {
     drawFlames(ctx, 330, 420, 1.6, 8, clock, -0.3);
     drawArt(ctx, closeUp('hero', 'fighter', 1.6, { heat: 8 }), 330, 420, { angle: -0.3 });
   }
-  logo(ctx, 34, 66, 72);
-  letter(ctx, '60 SECONDS', 38, 218, 15, { fill: '#ffe070', weight: 0.24, wide: 1.3 });
-  button(ctx, 'PRESS ← → TO FLY', 34, 272, clock, 'left', 17);
-  ruleLines(ctx, 930, 512, 22, 'right');
+  logo(ctx, 34, 62, 66);
+  letter(ctx, '60 SECONDS', 38, 222, 15, { fill: '#ffe070', weight: 0.24, wide: 1.3 });
+  button(ctx, 'PRESS ← → TO FLY', 34, 282, clock, 'left', 17);
+  ruleLines(ctx, 930, 536, 22, 'right');
 }
 
 
