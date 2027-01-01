@@ -147,6 +147,8 @@ export function placeMessages(run) {
       y0 = SHIP.y - 96 - tall;
     }
     x0 = Math.max(8, Math.min(W - 8 - wide, x0));
+    // On screen, between the panel and the bottom strip, even beside a Wraith diving down its lane.
+    y0 = Math.max(PANEL_H + 6, Math.min(H - 56 - tall, y0));
     const box = { x0, y0, x1: x0 + wide, y1: y0 + tall };
     const lines = [];
     let y = y0;

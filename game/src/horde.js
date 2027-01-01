@@ -189,7 +189,7 @@ export function fireDrip(run, e) {
   // Aimed more often the hotter the fighter runs, and always in Blackout, where standing still is never safe.
   if (run.rng.next() < 0.2 + 0.08 * run.ship.heat || run.zone === 3) {
     const time = Math.max(0.5, (SHIP.y - e.y) / vy);
-    const slant = (run.zone === 3 ? 1.3 : 0.6) * vy;
+    const slant = (run.zone === 3 ? 2 : 0.6) * vy;
     vx = Math.max(-slant, Math.min(slant, (run.ship.x - e.x) / time));
   }
   run.hazards.push({ kind: 'drip', x: e.x, y: e.y + 22, vx, vy, r: DRIP_R, near: false, t: 0, phase: run.rng.next() * 6 });
