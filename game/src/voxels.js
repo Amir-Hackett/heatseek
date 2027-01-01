@@ -221,16 +221,18 @@ export function wraithModel(open) {
   const d = Math.round(open * 7), fy = -11 - Math.floor(d * 1.4), tz = -2 - d;
   return voxelModel([16, 21, 10], (x, y, z) => {
     const ax = A(x);
-    // The lower jaw: a slab, its floor lit by the furnace at the back, white-gold teeth along its lip and both sides.
-    if (ax <= 5 && y >= fy && y <= -4 && z >= tz - 1 && z <= tz) {
-      if (z < tz || y === fy || ax > 3) return 'k';
+    // The lower jaw: a wedge narrowing to its chin, its floor lit by the furnace at the back, white-gold teeth along
+    // its lip and down both sides; cheeks close the mouth's sides.
+    const jh = Math.round(5 - 2.6 * (-4 - y) / Math.max(1, -4 - fy));
+    if (ax <= jh && y >= fy && y <= -4 && z >= tz - 1 && z <= tz) {
+      if (z < tz || y === fy || ax > jh - 2) return 'k';
       const t = (y - fy) / (-4 - fy) - ax * 0.06;
       return t > 0.7 ? 'W' : t > 0.45 ? 'J' : t > 0.2 ? 'R' : 'k';
     }
-    if (ax <= 4 && ax % 2 === 0 && y === fy && (z === tz + 1 || (z === tz + 2 && d > 1))) return 'T';
-    if (ax === 4 && z === tz + 1 && y > fy && y < -5 && (y - fy) % 2 === 0) return 'T';
-    // The mouth: cheeks closing its sides, the furnace at its back.
-    if (y >= fy && y <= -4 && z > tz && z <= -1 && ax >= 5 && ax <= 6) return 'k';
+    if (ax <= jh && ax % 2 === 0 && y === fy && (z === tz + 1 || (z === tz + 2 && d > 1))) return 'T';
+    if (ax === jh - 1 && z === tz + 1 && y > fy && y < -5 && (y - fy) % 2 === 0) return 'T';
+    if (y >= fy && y <= -4 && z > tz && z <= -1 && ax >= jh && ax <= jh + 1) return 'k';
+    // The furnace at the mouth's back.
     if (y === -4 && z > tz && z <= -1 && ax <= 4) {
       const m = (tz - 1) / 2, r = ax / 4 + A(z - m) / (1 - m);
       return r < 0.55 ? 'W' : r < 1.05 ? 'J' : 'R';
@@ -244,7 +246,7 @@ export function wraithModel(open) {
       return ax === 0 && z >= 3 ? 'v' : 'k';
     }
     if (y === -11 && z === -1 && ax <= 4) return ax % 2 === 1 ? 'T' : '';
-    if (y === -11 && (z === -2 && d > 0 || z === -3 && d > 3) && ax === 3) return 'T';
+    if (y === -11 && ax === 3 && z < -1 && z >= -1 - Math.min(4, d)) return 'T';
     // Brow horns: from over the eyes, sweeping back and out.
     if (y >= -9 && y <= -2 && z === 4 + (y > -5 ? 1 : 0) && A(ax - (5 + (y + 9) * 0.55)) <= 0.6) return y >= -3 ? 'n' : 'k';
     // The shell: stepped armour widening to the back, neon along its edges, magenta veins across it.
