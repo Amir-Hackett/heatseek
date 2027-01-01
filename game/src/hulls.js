@@ -10,9 +10,10 @@ export const WRAITH_MOODS = WRAITH_OPEN;
 export function wraithMood(w) {
   if (!w) return 'hunt';
   if (w.fed > 0) return 'feed';
-  if (w.flash > 0) return 'hurt';
+  // Locked on or striking, it holds its jaws open under fire; otherwise a hit makes it flinch them shut.
   if (w.state === 'lock') return 'lock';
   if (w.state === 'strike') return 'strike';
+  if (w.flash > 0) return 'hurt';
   return 'hunt';
 }
 
