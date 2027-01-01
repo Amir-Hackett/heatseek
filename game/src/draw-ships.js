@@ -243,9 +243,31 @@ export function drawParticles(ctx, parts) {
   ctx.restore();
 }
 
-/** A kill's blast: a hard, short flash with a few rays. */
+// A kill bursts into its own cubes: up to 48 of the hull's cells, in their colours, flying out from where they sat.
+const shards = new Map();
+function shardsOf(kind) {
+  let s = shards.get(kind);
+  if (!s) {
+    const cells = modelFor(kind).cells, step = Math.max(1, Math.ceil(cells.length / 48)), pal = ALIEN_PAL[kind];
+    s = cells.filter((_, i) => i % step === 0).map(([x, y, z, m], i) => {
+      const [px, py] = project([x, y, z], SCALE[kind], DIST[kind]), d = Math.hypot(px, py) || 1, h = Math.sin(i * 12.9898 + x * 78.233) * 43758.5;
+      const j = h - Math.floor(h);
+      return { x: px, y: py, dx: px / d + (j - 0.5) * 0.8, dy: py / d + (j * 7 % 1 - 0.5) * 0.8, v: 150 + 170 * j, spin: (j - 0.5) * 16, c: (pal[m] ?? pal.E).c };
+    });
+    shards.set(kind, s);
+  }
+  return s;
+}
+
+/** A kill's blast: the hull's own cubes tumbling out and fading, a hard, short flash with a few rays. */
 export function drawBlasts(ctx, blasts) {
   ctx.save();
+  for (const b of blasts) {
+    if (!ALIEN_PAL[b.kind]) continue;
+    const t = b.t, k = 1 - t / b.life;
+    for (const s of shardsOf(b.kind)) cube(ctx, b.x + s.x + s.dx * s.v * t, b.y + s.y + s.dy * s.v * t + 160 * t * t, SCALE[b.kind] * 0.5 * (0.6 + 0.4 * k), s.c, s.spin * t, Math.min(1, k * 1.6));
+  }
+  ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'lighter';
   for (const b of blasts) {
     const p = b.t / b.life, k = Math.max(0, 1 - 1.8 * p);
