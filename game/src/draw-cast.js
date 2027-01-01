@@ -26,9 +26,9 @@ export function fighterPaint(heat) {
 /** The Wraith: a cold hunter, deep teal armour with a magenta rim, burning eyes, a throat of fire. */
 export const WRAITH_PAINT = { light: '#4ae8f0', base: '#0b6a86', dark: '#021428', rim: '#ff3ad8', ink: '#010610' };
 const ALIEN_PAINT = {
-  stalker: { light: '#ff8a7a', base: '#d0142a', dark: '#2a0008', rim: '#ffd040', ink: '#0a0002' },
-  husk: { light: '#9aff7a', base: '#1aa83a', dark: '#02260a', rim: '#ff4ad8', ink: '#010a02' },
-  lancer: { light: '#ffffff', base: '#c8c8ee', dark: '#3a3a72', rim: '#b06aff', ink: '#04021a' },
+  stalker: { light: '#ffa090', base: '#f0283a', dark: '#6a0a1c', rim: '#ffd040', ink: '#0a0002' },
+  husk: { light: '#b0ff90', base: '#2ac84a', dark: '#0a5018', rim: '#ff4ad8', ink: '#010a02' },
+  lancer: { light: '#ffffff', base: '#d8d8ff', dark: '#6a6ab0', rim: '#b06aff', ink: '#04021a' },
 };
 /** The heat cores' own colour: neither the hot fighter's orange nor the score's white and gold. */
 export const CORE_INK = '#3dffb4';
@@ -65,7 +65,7 @@ function paintWraith(g, mood) {
 function paintAlien(g, kind, locked) {
   const A = ALIENS[kind];
   const P = ALIEN_PAINT[kind];
-  if (kind === 'lancer') paintBody(g, A.fins, { light: '#d0a0ff', base: '#7a2ae0', dark: '#1a0640', rim: '#ff6ad8', ink: P.ink, ow: 2.5, gloss: 0.4 });
+  if (kind === 'lancer') paintBody(g, A.fins, { light: '#e0c0ff', base: '#9a4aff', dark: '#3a1a80', rim: '#ff6ad8', ink: P.ink, ow: 2.5, gloss: 0.4 });
   paintBody(g, A.hull, { ...P, ow: 3, gloss: 0.6 });
   g.lineCap = 'round';
   if (kind === 'stalker') {
@@ -171,7 +171,7 @@ export function playArt(kind, look) {
     if (arts.get(k)) return arts.get(k);
   }
   if (kind === 'fighter') return artOf(`f${look}`, s, BOX.fighter, (g) => paintFighter(g, look));
-  // The painted face, filled to and clipped by the hit cells of the solid's silhouette: hit as drawn here too.
+  // The painted face, clipped to the hit cells: hit as drawn.
   if (kind === 'wraith') {
     return artOf(`w${look}`, s, BOX.wraith, (g) => {
       g.beginPath();
@@ -220,7 +220,7 @@ function drawEyes(ctx, kind, x, y, angle, s, look, mood) {
 
 // ---- Drawing the live scene ----
 
-/** The fighter is drawn this much bigger than its hit core's scale: only the core is hit (a wing's graze is forgiven). */
+/** The fighter is drawn this much bigger than its hit core: a wing's graze is forgiven. */
 export const SHIP_K = 1.35;
 /** The fighter: its heat glow, its engines' fire, the hull, blinking while it recovers from a hit. */
 export function drawShip(ctx, x, y, o = {}) {
@@ -304,8 +304,8 @@ function fireSprite(kind) {
   const g = c.getContext('2d');
   g.setTransform(k, 0, 0, k, 20 * k, 24 * k);
   g.save(); g.filter = 'blur(3px)'; g.globalAlpha = 0.55; trace(g, poly); g.lineWidth = 6; g.strokeStyle = '#000000'; g.stroke(); g.restore();
-  if (kind === 'drip') paintBody(g, poly, { light: '#ffd0c8', base: '#ff3a3a', dark: '#8a0014', ink: '#1a0004', ow: 1.2, shade: 0, gloss: 0.6, rim: '#ffffff', rw: 0.8 });
-  else paintBody(g, poly, { light: '#ffffff', base: '#ff3a4a', dark: '#8a0010', ink: '#2a0004', ow: 1.2, shade: 0, rim: '#ffd0d0', rw: 0.8 });
+  if (kind === 'drip') paintBody(g, poly, { light: '#ffd0c8', base: '#ff5a4a', dark: '#c01a24', ink: '#1a0004', ow: 1.2, shade: 0, gloss: 0.6, rim: '#ffffff', rw: 0.8 });
+  else paintBody(g, poly, { light: '#ffffff', base: '#ff5a6a', dark: '#c01a2a', ink: '#2a0004', ow: 1.2, shade: 0, rim: '#ffd0d0', rw: 0.8 });
   if (kind !== 'drip') { g.fillStyle = '#ffffff'; trace(g, poly.map(([x, y]) => [x * 0.35, y * 0.55])); g.fill(); }
   a = { c, k };
   fireArt.set(kind, a);
@@ -389,7 +389,7 @@ export function drawParticles(ctx, parts) {
   ctx.restore();
 }
 
-/** A kill's blast: a hard, short flash with a few rays (no ring: the alien's hull pieces fly on as sparks). */
+/** A kill's blast: a hard, short flash with a few rays. */
 export function drawBlasts(ctx, blasts) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';

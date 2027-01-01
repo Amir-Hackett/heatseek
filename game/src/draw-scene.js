@@ -9,13 +9,17 @@ import { canvas, bloom, letter } from './draw-neon.js';
 // Near stars: soft points at two depths, drifting down over the painted sky.
 const STARS = Array.from({ length: 60 }, (_, i) => ({ x: (i * 137.508) % W, y: (i * 91.7) % H, size: i % 7 === 0 ? 1.8 : 1.1, v: [30, 60][i % 2] }));
 
-/** Each sector burns its own colours, top to bottom, with glows to every corner. */
+/** Each sector burns its own colours, top to bottom, with glows to every corner; in play, a sun or planet. */
 export const SKY = [
-  { name: 'THE RIM', stops: ['#12042e', '#3a0850', '#8a0f4a', '#d8361e'], glows: [[180, 120, 420, '#6a1aa8'], [820, 560, 380, '#ff6a1a'], [60, 600, 300, '#ff2a6a'], [940, 40, 260, '#2a2aff']] },
-  { name: 'NEBULA', stops: ['#06123a', '#2a0a5a', '#7a0a6a', '#ff2a8a'], glows: [[820, 120, 420, '#1a8aa8'], [140, 560, 380, '#ff3ad8'], [900, 600, 300, '#ff6a3a'], [40, 40, 260, '#4a2aff']] },
-  { name: 'DEEP VOID', stops: ['#020a2a', '#0a1a6a', '#3a0a8a', '#8a1aff'], glows: [[200, 100, 400, '#0a6aff'], [800, 560, 380, '#b02aff'], [60, 600, 300, '#2a8aff'], [940, 40, 260, '#ff2ad8']] },
-  // The last sector goes dark and cold, so that red means only danger.
-  { name: 'BLACKOUT', stops: ['#010208', '#03081c', '#060c2a', '#0c0a30'], glows: [[200, 100, 400, '#10205a'], [980, 620, 150, '#ff2a3a'], [60, 600, 340, '#0a3a7a'], [940, 40, 260, '#2a0a5a']] },
+  { name: 'THE RIM', stops: ['#12042e', '#3a0850', '#8a0f4a', '#d8361e'], glows: [[180, 120, 420, '#6a1aa8'], [820, 560, 380, '#ff6a1a'], [60, 600, 300, '#ff2a6a'], [940, 40, 260, '#2a2aff']],
+    orb: [110, 170, 80, '#ff3a1a', '#d8501a', '#5a0a10'] },
+  { name: 'NEBULA', stops: ['#06123a', '#2a0a5a', '#7a0a6a', '#ff2a8a'], glows: [[820, 120, 420, '#1a8aa8'], [140, 560, 380, '#ff3ad8'], [900, 600, 300, '#ff6a3a'], [40, 40, 260, '#4a2aff']],
+    orb: [850, 190, 80, '#b02aff', '#a04aa0', '#1a0630'] },
+  { name: 'DEEP VOID', stops: ['#020a2a', '#0a1a6a', '#3a0a8a', '#8a1aff'], glows: [[200, 100, 400, '#0a6aff'], [800, 560, 380, '#b02aff'], [60, 600, 300, '#2a8aff'], [940, 40, 260, '#ff2ad8']],
+    orb: [110, 330, 110, '#2a6aff', '#3a7ac0', '#040c3a'] },
+  // Dark and cold, so that red means only danger: an eclipse.
+  { name: 'BLACKOUT', stops: ['#010208', '#03081c', '#060c2a', '#0c0a30'], glows: [[200, 100, 400, '#10205a'], [980, 620, 150, '#ff2a3a'], [60, 600, 340, '#0a3a7a'], [940, 40, 260, '#2a0a5a']],
+    orb: [800, 170, 100, '#3a8aff', '#0a1430', '#000000'] },
 ];
 
 const skies = new Map();
@@ -38,15 +42,28 @@ export function skyFor(zone, play = false) {
     g.globalAlpha = 0.25 + rnd() * 0.55;
     g.beginPath(); g.arc(rnd() * W, rnd() * H, rnd() < 0.15 ? 2.2 : 1.2, 0, 7); g.fill();
   }
-  g.globalAlpha = 1;
   if (play) {
-    const v = g.createRadialGradient(W / 2, H * 0.52, 60, W / 2, H * 0.52, 560);
-    v.addColorStop(0, 'rgba(4,0,14,0.72)');
-    v.addColorStop(0.6, 'rgba(4,0,14,0.5)');
-    v.addColorStop(1, 'rgba(4,0,14,0.1)');
-    g.fillStyle = v;
-    g.fillRect(0, 0, W, H);
+    // In play: slanting bands, a sun or planet, the low sky dark.
+    const [x, y, r, glow, lit, edge] = sky.orb;
+    g.globalCompositeOperation = 'lighter';
+    g.rotate(-0.15);
+    sky.glows.forEach(([, , , col], i) => {
+      const b = g.createLinearGradient(0, 60 + i * 95, 0, 130 + i * 95);
+      b.addColorStop(0, '#000'); b.addColorStop(0.5, zone > 2 ? glow : col); b.addColorStop(1, '#000');
+      g.globalAlpha = 0.2 - i * 0.04; g.fillStyle = b; g.fillRect(-100, 60 + i * 95, W + 200, 70);
+    });
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    bloom(g, x, y, r * 3.5, glow, 0.9);
+    const o = g.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r);
+    o.addColorStop(0, lit); o.addColorStop(1, edge);
+    g.globalAlpha = 1; g.fillStyle = o; g.strokeStyle = glow; g.lineWidth = 3;
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
+    const v = g.createLinearGradient(0, H * 0.45, 0, H);
+    v.addColorStop(0, 'rgba(4,0,14,0)'); v.addColorStop(1, 'rgba(4,0,14,0.6)');
+    g.fillStyle = v; g.fillRect(0, 0, W, H);
   }
+  g.globalAlpha = 1;
   skies.set(k, c);
   return c;
 }
@@ -132,7 +149,15 @@ export function drawRunScene(ctx, run, o = {}) {
   drawSpace(ctx, clock, true, run.zone);
   const ship = run.ship;
   if (!o.hideShip) speedStreaks(ctx, ship.heat, clock);
-  const target = [ship.x, SHIP.y];
+  const target = [ship.x, SHIP.y], w = run.wraith;
+  // The Wraith comes in against a burst of light, so that its dark head stands out.
+  if (w && !o.hideShip) {
+    const a = arrival(w), g = ctx.createRadialGradient(w.x, w.y, 30, w.x, w.y, 330);
+    g.addColorStop(0, '#ffa040'); g.addColorStop(0.3, '#d01a8a'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6 * a; ctx.fillStyle = g; ctx.beginPath();
+    for (let i = 0; i < 20; i++) { const t = i * 0.314 + clock * 0.2; ctx.moveTo(w.x, w.y); ctx.arc(w.x, w.y, 330, t, t + 0.16); }
+    ctx.fill(); bloom(ctx, w.x, w.y, 220, '#ff5a30', 0.5 * a); ctx.restore();
+  }
 
   // Lancer warning lanes: red chevrons marching down the lane where the lunge will land.
   ctx.save();

@@ -10,7 +10,7 @@ import { bakeSolid, drawSolid, project, solidsOn, worldOf } from './draw-solid.j
 // ---- The solid scenes: one camera; the head and the fighter placed for each picture ----
 const CAM = { pos: [0, 0, 7], tgt: [0, 0, 0], fov: 0.62 };
 export const SCENES = {
-  // The instant before the bite: jaws wide on a furnace, the glowing fighter tearing out toward the viewer.
+  // The instant before the bite.
   title: { cam: CAM, head: { pos: [1.35, 0.7, -0.3], yaw: -0.95, pitch: 0.1, roll: 0.2, scale: 1.55, jaw: 1.55, squint: 1.4, fire: 2.2, look: [-0.66, -0.37, 0.68] },
     ship: { pos: [-1.2, -0.74, 2.346], yaw: -1.017, pitch: 0.372, roll: -0.637, scale: 1, heat: 1 } },
   // Lost: jaws shut on the fighter snapped in two, burning, eyes gleeful.
@@ -128,7 +128,7 @@ function ruleLines(ctx, x, y, size, align = 'left') {
 function solidTitle(ctx, clock) {
   const S = solidScene('title');
   if (!S || !S.head) return false;
-  // A burst of hot magenta into orange behind the head, electric blue only in the far corners, its rays turning.
+  // A burst of magenta into orange, blue only in the corners.
   const [bx, by] = S.P('head', [0, 0.3, -0.6]);
   const g = ctx.createRadialGradient(bx, by, 0, bx, by, 1000);
   for (const [k, c] of [[0, '#ffe080'], [0.16, '#ffa020'], [0.36, '#ff3a5a'], [0.56, '#e01ab8'], [0.78, '#6a1ad0'], [1, '#0a2ab0']]) g.addColorStop(k, c);
@@ -211,7 +211,7 @@ export function logo(ctx, x, y, size) {
   letter(ctx, 'SEEK', x, y + size * 1.32, size, o);
 }
 
-/** Title: the bite (solid, else the painted face and fighter), the logo, the run's length, one button, the rule. */
+/** Title: the bite, the logo, the run's length, one button, the rule. */
 export function drawTitle(ctx, demo, clock) {
   if (!solidTitle(ctx, clock)) {
     drawArt(ctx, closeUp('title', 'wraith', 1.3, { mood: 'strike', look: [-0.6, 1] }), 700, 220);
