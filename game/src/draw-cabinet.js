@@ -11,12 +11,12 @@ import { FIGHTER, project, poseMatrix, turn } from './voxels.js';
 export const SCENES = {
   // The instant before the bite: jaws wide over the gold fighter tearing away, stalkers closing from the side.
   title: {
-    wraith: { s: 18.5, at: [684, 211], pose: { pitch: -0.72, yaw: 0.32, roll: 0.1 }, D: 60, jaw: 1 },
+    wraith: { s: 14, at: [708, 213], pose: { pitch: -0.5, yaw: 0.3, roll: 0.1 }, D: 60, jaw: 0.75 },
     fighter: { s: 12, at: [330, 455], pose: { yaw: 2.3, roll: -0.7, pitch: 0.35 }, D: 50, heat: 3 },
     stalkers: [{ s: 6.5, at: [90, 330], pose: { yaw: -0.9, roll: 0.4 } }, { s: 5.6, at: [150, 420], pose: { yaw: -0.7, roll: 0.3 } }],
   },
   // Lost: the jaws on the fighter, breaking it into its cubes.
-  fed: { wraith: { s: 14, at: [200, 220], pose: { pitch: -0.75, yaw: 0.3 }, D: 60, jaw: 1 }, fighter: { s: 8, pose: { yaw: 0.5, roll: 0.35, pitch: -0.6 }, D: 50, heat: 3 } },
+  fed: { wraith: { s: 11, at: [235, 215], pose: { pitch: -0.5, yaw: 0.3, roll: 0.08 }, D: 60, jaw: 0.9 }, fighter: { s: 8, pose: { yaw: 0.5, roll: 0.35, pitch: -0.6 }, D: 50, heat: 3 } },
   // Survived: hurt and furious, it watches the fighter escape up and away.
   sore: { wraith: { s: 12, at: [236, 220], pose: { pitch: -0.6, yaw: -0.35 }, D: 60, jaw: 0.2 }, fighter: { s: 9, at: [330, 480], pose: { yaw: -0.5, roll: 0.6, pitch: -0.3 }, D: 50, heat: 2 } },
 };
@@ -49,12 +49,12 @@ function overPicture(ctx, name, clock) {
   const S = SCENES[name], w = S.wraith, f = S.fighter;
   const bob = Math.sin(clock * 2) * 3;
   bloom(ctx, w.at[0] + 60, w.at[1] + 40, 520, '#c01ab8', 0.35);
-  bloom(ctx, w.at[0], w.at[1], 320, name === 'sore' ? '#2a6aff' : '#ff2a5a', 0.5);
+  bloom(ctx, w.at[0], w.at[1], 320, name === 'sore' ? '#2a6aff' : '#ff2a5a', 0.3);
   drawVox(ctx, part(name, 'wraith', w), w.at[0], w.at[1], { rim: '#ff5ae0', glow: 0.9 + 0.2 * Math.sin(clock * 7) });
   if (name === 'fed') {
     // In the jaws, the fighter comes apart into its own cubes, sparks and fire pouring from the break.
     const [x, y] = onWraith(w, [0, -13, -6]);
-    bloom(ctx, x, y, 150, '#ff7a10', 0.9);
+    bloom(ctx, x, y + 30, 110, '#ff7a10', 0.5);
     drawVox(ctx, part(name, 'fighter', f, { model: blownApart(FIGHTER, 0.85), k: 'b' }), x - 10, y + 24, { rim: '#ffb040', shadow: 0.7 });
     sparkSpray(ctx, x - 10, y + 24, clock, 34, 100, 3);
   } else {

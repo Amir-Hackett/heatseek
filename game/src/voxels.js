@@ -218,13 +218,13 @@ export const LANCER = voxelModel([6, 7, 2], (x, y, z) => {
  */
 export function wraithModel(open) {
   // The jaw drops down a row at a time, opening a dark mouth with the furnace burning at its back.
-  const d = Math.round(open * 7), fy = -11, tz = -2 - d;
-  return voxelModel([16, 17, 10], (x, y, z) => {
+  const d = Math.round(open * 7), fy = -11 - Math.floor(d * 1.4), tz = -2 - d;
+  return voxelModel([16, 21, 10], (x, y, z) => {
     const ax = A(x);
-    // The lower jaw: a slab with white-gold teeth along its lip and two fangs.
-    if (ax <= 5 && y >= fy && y <= -4 && z >= tz - 1 && z <= tz) return z === tz && y > fy && ax <= 4 ? 'R' : 'k';
-    if (ax <= 4 && y === fy && z === tz + 1) return ax % 2 === 0 ? 'T' : '';
-    if (ax === 2 && y === fy && z === tz + 2 && d > 1) return 'T';
+    // The lower jaw: a slab, its floor lit by the furnace at the back, white-gold teeth along its lip and both sides.
+    if (ax <= 5 && y >= fy && y <= -4 && z >= tz - 1 && z <= tz) return z === tz && y > fy && ax <= 3 && y >= -7 ? 'R' : 'k';
+    if (ax <= 4 && ax % 2 === 0 && y === fy && (z === tz + 1 || (z === tz + 2 && d > 1))) return 'T';
+    if (ax === 4 && z === tz + 1 && y > fy && y < -5 && (y - fy) % 2 === 0) return 'T';
     // The mouth: cheeks closing its sides, the furnace at its back.
     if (y >= fy && y <= -4 && z > tz && z <= -1 && ax >= 5 && ax <= 6) return 'k';
     if (y === -4 && z > tz && z <= -1 && ax <= 4) {
@@ -245,7 +245,7 @@ export function wraithModel(open) {
     if (y >= -9 && y <= -2 && z === 4 + (y > -5 ? 1 : 0) && A(ax - (5 + (y + 9) * 0.55)) <= 0.6) return y >= -3 ? 'n' : 'k';
     // The shell: stepped armour widening to the back, neon along its edges, magenta veins across it.
     if (y >= -4 && y <= 9) {
-      const half = 6 + (y + 4) * 0.36;
+      const half = 6 + (y + 4) * 0.62;
       const plate = 1 + Math.floor((y + 4) / 4) - Math.floor(ax / 5);
       if (ax <= half && z >= -1 && z <= plate) {
         if (ax >= half - 1 && z === plate) return 'n';
@@ -254,11 +254,11 @@ export function wraithModel(open) {
       }
     }
     // Back horns at the shell's corners, hooked up and out.
-    if (y >= 8 && y <= 13 && A(ax - (8.5 + (y - 8) * 0.4)) <= 1 - (y - 8) * 0.1 && z >= 1 && z <= 2 + (y > 10 && y < 13 ? 1 : 0)) return y >= 11 ? 'n' : 'k';
+    if (y >= 8 && y <= 13 && A(ax - (12.5 + (y - 8) * 0.4)) <= 1 - (y - 8) * 0.1 && z >= 1 && z <= 2 + (y > 10 && y < 13 ? 1 : 0)) return y >= 11 ? 'n' : 'k';
     // Scythe claws: out of the shell's front corners, reaching past the head and hooking in at the tips.
     if (y >= -14 && y <= -3) {
       const t = (-3 - y) / 11;
-      const cx = 5.5 + Math.sin(t * Math.PI) * 2.5 - (t > 0.7 ? (t - 0.7) * 16 : 0);
+      const cx = 10 + Math.sin(t * Math.PI) * 2.5 - (t > 0.7 ? (t - 0.7) * 16 : 0);
       if (A(ax - cx) <= (t < 0.3 ? 1.3 : 0.8) && z >= 0 && z <= (t < 0.35 ? 1 : 0)) return t > 0.82 ? 'c' : 'k';
     }
     return '';
@@ -278,13 +278,13 @@ export function modelFor(kind, mood = 'hunt') {
 export const MODELS = { fighter: FIGHTER, stalker: STALKER, husk: HUSK, lancer: LANCER };
 
 /** Px per cube in play, and the camera's distance in cubes. */
-export const SCALE = { fighter: 7, wraith: 14, stalker: 7.3, husk: 9.9, lancer: 9 };
+export const SCALE = { fighter: 7, wraith: 9, stalker: 7.3, husk: 9.9, lancer: 9 };
 export const DIST = { fighter: 40, wraith: 60, stalker: 34, husk: 30, lancer: 32 };
 
 /** A tilt step (-3..3) as a pose: divers turn toward where they fly and bank into it, showing a side; the fighter
  *  banks only; the Wraith, heavy, leans a little and holds its face up to the camera. */
 export function poseFor(kind, step) {
   if (kind === 'fighter' || kind === 'core') return { roll: step * 0.24 };
-  if (kind === 'wraith') return { yaw: step * 0.06, roll: step * 0.1, pitch: -0.45 };
+  if (kind === 'wraith') return { yaw: step * 0.06, roll: step * 0.1 };
   return { yaw: step * 0.2, roll: step * 0.3 };
 }
