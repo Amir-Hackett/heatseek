@@ -118,7 +118,7 @@ function titlePicture(ctx, clock) {
   bloom(ctx, hx + 40, hy - 10, 330, '#8a2aff', 0.55);
   drawVox(ctx, part('title', 'wraith', w), w.at[0], w.at[1], { rim: '#ff5ae0', glow: 1 + 0.25 * Math.sin(clock * 7) });
   // Its eyes, burning: seen in one beat.
-  eyeGlow(ctx, w, 40, 0.6);
+  eyeGlow(ctx, w, 70, 0.9);
   // The fighter tears away under the teeth, its exhaust pouring back into the furnace.
   const [tx, ty] = onWraith(w, THROAT(w));
   flameTrail(ctx, f.at[0] + 40, f.at[1] - 30, tx, ty, clock, 20);
