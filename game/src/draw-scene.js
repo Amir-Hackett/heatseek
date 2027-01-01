@@ -1,7 +1,7 @@
 // The live scene from a run's state.
 import { W, H, SHIP, VENT } from './rules.js';
 import { lockedOn, warpOf } from './horde.js';
-import { strikeLine, arrival } from './wraith.js';
+import { strikeLine } from './wraith.js';
 import { placeMessages, labelSpot } from './heat-score.js';
 import { drawShip, drawAlien, drawWraith, drawBolt, drawHazard, drawHeatCore, drawVent, drawParticles, drawBlasts, LOOK } from './draw-ships.js';
 import { canvas, bloom, letter } from './draw-neon.js';
@@ -57,14 +57,15 @@ export function skyFor(zone, play = false) {
     const c1 = cloud[(zone + 1) % 4], c2 = cloud[zone % 2 ? 0 : 1];
     let p = [0, 1, 2].map((j) => d[i + j] * (1 - 0.5 * a) + c1[j] * 0.75 * a + c2[j] * 0.5 * b);
     if (play) {
-      // Darker behind the action; the planet in stepped rings of light.
-      const e = Math.exp(-(((x - w / 2) / (w * 0.32)) ** 2) - (((y - h * 0.56) / (h * 0.34)) ** 2));
-      p = p.map((v) => v * 0.8 * (1 - 0.6 * e) * (1 - 0.35 * Math.max(0, y / h - 0.6) / 0.4));
+      // Neon needs black round it: near-black space, the nebula dim, far back and out toward the edges, the planet
+      // a dim disc in stepped rings.
+      const e = Math.exp(-(((x - w / 2) / (w * 0.34)) ** 2) - (((y - h * 0.56) / (h * 0.4)) ** 2)), edge = 1 - 0.9 * e;
+      p = [0, 1, 2].map((j) => [2, 1, 7][j] + (d[i + j] * 0.045 + c1[j] * 0.17 * a + c2[j] * 0.11 * b) * edge);
       const r = Math.hypot(x + 0.5 - ox, y + 0.5 - oy) / or;
       if (r < 1) {
         const l = Math.floor((1.25 - Math.hypot(x + 0.5 - ox + or * 0.4, y + 0.5 - oy + or * 0.4) / (or * 1.1)) * 4) / 4;
         const [L, E] = [rgb(sky.orb[4]), rgb(sky.orb[5])];
-        p = r > 0.88 ? rgb(sky.orb[3]) : l > 1 ? L.map((v) => v + (255 - v) * 0.4) : E.map((v, j) => v + (L[j] - v) * Math.max(0, l));
+        p = (r > 0.88 ? rgb(sky.orb[3]) : E.map((v, j) => v + (L[j] - v) * Math.max(0, Math.min(1, l)))).map((v) => v * 0.32 * edge);
       }
     }
     for (let j = 0; j < 3; j++) d[i + j] = Math.min(255, p[j]);
@@ -73,7 +74,7 @@ export function skyFor(zone, play = false) {
   const c = canvas(W, H), f = c.getContext('2d');
   f.imageSmoothingEnabled = false;
   f.drawImage(lo, 0, 0, W, H);
-  if (play) bloom(f, sky.orb[0], sky.orb[1], sky.orb[2] * 2.6, sky.orb[3], 0.35);
+  if (play) bloom(f, sky.orb[0], sky.orb[1], sky.orb[2] * 1.8, sky.orb[3], 0.1);
   // Far stars: dim squares on the grid.
   let s = 11 + zone;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -107,26 +108,22 @@ export function drawLock(ctx, run, clock) {
   if (!w || (w.state !== 'warn' && w.state !== 'lock')) return;
   const march = Math.floor(clock * 14);
   ctx.save();
-  // The strike lane: a broad red band from its jaws, with chevrons.
-  const pts = [[w.x, w.y + 60], ...strikeLine(run)];
-  const half = 46;
-  ctx.globalAlpha = 0.3 + 0.4 * w.lock;
-  const band = ctx.createLinearGradient(0, w.y, 0, SHIP.y);
-  band.addColorStop(0, 'rgba(255,40,60,0.2)'); band.addColorStop(1, 'rgba(255,40,60,1)');
-  ctx.fillStyle = band;
-  ctx.beginPath();
-  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x - half * (0.4 + 0.6 * i / pts.length), y) : ctx.moveTo(x - half * 0.4, y)));
-  for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(pts[i][0] + half * (0.4 + 0.6 * i / pts.length), pts[i][1]);
-  ctx.closePath();
-  ctx.fill();
+  // The strike lane: a thin red beam from its jaws with marching chevrons, stopping short of the fighter so the
+  // fighter is always seen clear of it.
+  const pts = [[w.x, w.y + 60], ...strikeLine(run)].filter(([, y]) => y < SHIP.y - 64);
   ctx.strokeStyle = '#ff2a3a';
   ctx.shadowColor = '#ff2a3a';
   ctx.shadowBlur = 10;
-  ctx.lineWidth = 5;
   ctx.lineJoin = 'round';
-  strikeLine(run).forEach(([x, y], i) => {
+  ctx.globalAlpha = 0.45 + 0.4 * w.lock;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+  ctx.lineWidth = 4;
+  pts.slice(1).forEach(([x, y], i) => {
     ctx.globalAlpha = (i + march) % 3 === 0 ? 1 : 0.4;
-    const s = 10 + 8 * (i / 12);
+    const s = 9 + 5 * (i / 12);
     ctx.beginPath(); ctx.moveTo(x - s, y - s * 0.6); ctx.lineTo(x, y + s * 0.2); ctx.lineTo(x + s, y - s * 0.6); ctx.stroke();
   });
   // The reticle: four red corners closing on the fighter, white once the lock is whole.
@@ -172,15 +169,7 @@ export function drawRunScene(ctx, run, o = {}) {
   LOOK.rim = SKY[run.zone].rim;
   const ship = run.ship;
   if (!o.hideShip) speedStreaks(ctx, ship.heat, clock);
-  const target = [ship.x, SHIP.y], w = run.wraith;
-  // The Wraith comes in against a burst of light, so that its dark head stands out.
-  if (w && !o.hideShip) {
-    const a = arrival(w), g = ctx.createRadialGradient(w.x, w.y, 30, w.x, w.y, 330);
-    g.addColorStop(0, '#ffa040'); g.addColorStop(0.3, '#d01a8a'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6 * a; ctx.fillStyle = g; ctx.beginPath();
-    for (let i = 0; i < 20; i++) { const t = i * 0.314 + clock * 0.2; ctx.moveTo(w.x, w.y); ctx.arc(w.x, w.y, 330, t, t + 0.16); }
-    ctx.fill(); bloom(ctx, w.x, w.y, 220, '#ff5a30', 0.5 * a); ctx.restore();
-  }
+  const target = [ship.x, SHIP.y];
 
   // Lancer warning lanes: red chevrons marching down the lane where the lunge will land.
   ctx.save();

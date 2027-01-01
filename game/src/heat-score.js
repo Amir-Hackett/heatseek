@@ -176,13 +176,13 @@ export function placeMessages(run) {
 }
 
 /** Where the clock starts: however swollen, it ends clear of the sector's name (right-aligned at W - 20). */
-export const clockX = (zone) => Math.min(640, W - 44 - textWidth(ZONES[zone].name, 24, 0.2, 1.05) - textWidth('00', 39, 0.2, 1.2));
+export const clockX = (zone) => Math.min(640, W - 44 - textWidth(ZONES[zone].name, 34, 0.2, 1.05) - textWidth('00', 54, 0.2, 1.2));
 /** The countdown: in the last 10 s the brightest value, swelling each second (never dim). */
 export function clockLook(left) {
-  if (left > 10) return { size: 30, fill: '#ffffff', glow: null, alpha: 1 };
+  if (left > 10) return { size: 42, fill: '#ffffff', glow: null, alpha: 1 };
   const into = Math.ceil(left) - left;
   const swell = left > 0 ? Math.max(0, 1 - into / 0.35) : 0;
-  return { size: 31 + 8 * swell, fill: ['#ffffff', '#fff4b0'], glow: 'rgba(255,50,60,0.95)', glowBlur: 14 + 10 * swell, alpha: 1 };
+  return { size: 43 + 11 * swell, fill: ['#ffffff', '#fff4b0'], glow: 'rgba(255,50,60,0.95)', glowBlur: 14 + 10 * swell, alpha: 1 };
 }
 
 /** The fighter's label ("YOU" or xN, and the vent prompt): beside it, never under a core. */

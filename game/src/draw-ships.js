@@ -15,17 +15,19 @@ const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const M = (c, e = 0, o = {}) => ({ c: hex(c), e, ...o });
 
 // ---- Palettes: saturated cyan, magenta, yellow and green on near-black. ----
-/** The fighter at a heat level 0..8: gold cubes going white-hot, its heat cells from orange to white. */
+/** The fighter at a heat level 0..8: bright white-gold cubes going white-hot, its heat cells from orange to white,
+ *  a dark edge round it so it stands clear of anything behind it. */
 function fighterPal(heat) {
   const k = Math.min(1, heat / 8);
   return {
-    g: { c: mix(hex('#ffb820'), hex('#fff6e0'), k), s: 0.7 }, d: { c: mix(hex('#c06a10'), hex('#ffc860'), k) },
+    edge: '#1a0c00',
+    g: { c: mix(hex('#ffd45a'), hex('#ffffff'), k), e: 0.12, s: 0.7 }, d: { c: mix(hex('#f0a838'), hex('#ffe8b0'), k), e: 0.08 },
     c: M('#30f0ff', 0.55, { spill: 0.1 }), e: M('#fff0a0', 1), k: M('#2a2440'), y: M('#ffff60', 1, { spill: 0.2 }),
     h: { c: mix(hex('#ff7a10'), hex('#ffffff'), k), e: 0.5 + 0.5 * k, spill: 0.25 },
   };
 }
 const ALIEN_PAL = {
-  stalker: { p: M('#ff2bd6'), q: M('#ff9ae8'), r: M('#b0108a'), E: M('#ffe41a', 1, { spill: 0.4 }) },
+  stalker: { p: M('#ff4ade'), q: M('#ffaaee'), r: M('#d02aa8'), E: M('#ffe41a', 1, { spill: 0.4 }) },
   husk: { G: M('#24d44a'), l: M('#b0ff90'), p: M('#ff2bd6', 1, { spill: 0.6 }), E: M('#ffffff', 1, { spill: 0.2 }) },
   lancer: { w: M('#e8ecff', 0, { s: 0.8 }), u: M('#9a3bff'), U: M('#d0a0ff'), E: M('#ff2a3a', 1, { spill: 0.5 }), c: M('#22f2ff', 1) },
 };
@@ -33,7 +35,7 @@ const alienPal = (kind, locked) => (locked ? { ...ALIEN_PAL[kind], E: M('#ffffff
 /** The Wraith: a dark body with cyan neon edges and magenta veins, white-gold teeth, a furnace that lights its face. */
 const WRAITH_PAL = {
   k: M('#221a48', 0, { s: 0.25 }), x: M('#0c0818'), n: M('#22f2ff', 0.9, { spill: 0.08 }), v: M('#ff2bd6', 0.8, { spill: 0.1 }),
-  T: M('#fff4c8', 0.75, { spill: 0.15 }), J: M('#ff9a18', 1, { spill: 0.6 }), W: M('#fff6c8', 1, { spill: 0.9 }), R: M('#ff3a12', 0.85, { spill: 0.3 }), E: M('#ffff90', 1, { spill: 0.25 }), P: M('#ffffff', 1, { spill: 0.2 }), c: M('#ff3ad0', 0.9, { spill: 0.1 }),
+  T: M('#fffbe8', 1, { spill: 0.25 }), J: M('#ff9a18', 1, { spill: 0.6 }), W: M('#fff6c8', 1, { spill: 0.9 }), R: M('#ff3a12', 0.85, { spill: 0.3 }), E: M('#60f4ff', 1, { spill: 0.6 }), P: M('#ffffff', 1, { spill: 0.5 }), c: M('#ff3ad0', 0.9, { spill: 0.1 }),
   edge: '#8a4aff',
 };
 /** The heat cores' own colour: neither the hot fighter's gold nor the score's white. */

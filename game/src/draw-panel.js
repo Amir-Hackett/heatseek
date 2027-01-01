@@ -25,21 +25,23 @@ export function drawPanel(ctx, run, clock) {
 
   const heat = run.ship.heat;
   const hot = heat >= 5;
-  const ly = 15, vy = 44;
+  // Large enough to read at a glance (and on a phone-sized picture): every value at 1.4 times its old size.
+  const ly = 9, vy = 41;
   const label = (text, x, align = 'left') => letter(ctx, text, x, ly, 11, { fill: '#7af6ff', ink: null, align, wide: 1.1 });
   label('SCORE', 20);
-  letter(ctx, num(run.score), 20, vy, 26, { fill: ['#ffffff', '#ffe070'], wide: 1.05 });
+  letter(ctx, num(run.score), 20, vy, 36, { fill: ['#ffffff', '#ffe070'], wide: 1.05 });
   // Heat is the star of the panel: the largest value, and its meter, blazing when hot.
-  label('HEAT', 316);
-  if (hot) bloom(ctx, 420, vy, 150, '#ff7a20', 0.25 + 0.05 * (heat - 5));
-  const hw = letter(ctx, `x${heatMultiplier(heat)}`, 316, vy, 36, { fill: hot ? ['#ffffff', '#ffb040', '#ff6a10'] : heat ? ['#ffffff', '#ff6ad8'] : '#ffffff', glow: hot ? 'rgba(255,120,30,0.95)' : heat ? 'rgba(255,74,216,0.6)' : null, glowBlur: hot ? 20 : 10 });
+  const hx = 250;
+  if (hot) bloom(ctx, hx + 130, vy, 170, '#ff7a20', 0.25 + 0.05 * (heat - 5));
+  const hw = letter(ctx, `x${heatMultiplier(heat)}`, hx, vy - 2, 51, { fill: hot ? ['#ffffff', '#ffb040', '#ff6a10'] : heat ? ['#ffffff', '#ff6ad8'] : '#ffffff', glow: hot ? 'rgba(255,120,30,0.95)' : heat ? 'rgba(255,74,216,0.6)' : null, glowBlur: hot ? 20 : 10 });
+  label('HEAT', hx + hw + 14);
   ctx.save();
   for (let i = 0; i < MAX_HEAT; i++) {
     const on = i < heat;
     ctx.fillStyle = on ? (i >= 4 ? '#ffb040' : '#ff4ad8') : '#241a40';
     ctx.shadowColor = on ? (i >= 4 ? '#ff7a20' : '#ff4ad8') : 'transparent';
     ctx.shadowBlur = on ? 10 : 0;
-    ctx.beginPath(); ctx.roundRect(316 + hw + 14 + i * 15, vy - 16, 11, 32, 3); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(hx + hw + 14 + i * 20, vy - 18, 15, 40, 3); ctx.fill();
   }
   ctx.restore();
 
@@ -53,7 +55,7 @@ export function drawPanel(ctx, run, clock) {
   label('TIME', tx);
   letter(ctx, secs, tx, vy, look.size, look);
   label(`SECTOR ${run.zone + 1} OF ${ZONES.length}`, W - 20, 'right');
-  letter(ctx, ZONES[run.zone].name, W - 20, vy, fresh ? 24 : 22, { fill: fresh && Math.floor(clock * 6) % 2 ? '#ffffff' : accent, align: 'right', wide: 1.05, glow: fresh ? accent : null, glowBlur: 14 });
+  letter(ctx, ZONES[run.zone].name, W - 20, vy, fresh ? 34 : 31, { fill: fresh && Math.floor(clock * 6) % 2 ? '#ffffff' : accent, align: 'right', wide: 1.05, glow: fresh ? accent : null, glowBlur: 14 });
 
   // Bottom left, on a dark plate: the shields, and the vent's state while it cannot be used.
   const ready = run.ship.ventCd <= 0;

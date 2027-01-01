@@ -146,12 +146,14 @@ function inQuad(p, x, y) {
 }
 
 /** A model in pieces: each cube flung out from the middle by `k` (0..1), a seeded few lost. */
-export function blownApart(model, k, seed = 7) {
+export function blownApart(model, k, seed = 7, keep = () => false) {
   let s = seed;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const out = new Map();
   for (const [x, y, z, m] of model.cells) {
     const a = rnd(), b = rnd(), c = rnd();
+    // What `keep` names stays whole where it was; the rest flies apart.
+    if (keep(x, y, z)) { out.set([x, y, z].join(), [x, y, z, m]); continue; }
     if (c < 0.3 * k) continue;
     const d = Math.hypot(x, y) || 1, push = k * (2 + 6 * a);
     const p = [Math.round(x + (x / d) * push + (a - 0.5) * 4 * k), Math.round(y + (y / d) * push + (b - 0.5) * 4 * k), Math.round(z + (c - 0.5) * 6 * k)];
@@ -240,12 +242,14 @@ export function wraithModel(open) {
     // The head: burning eye slits slanting down at the fighter under a scowling brow; upper teeth, two long fangs.
     if (y >= -11 && y <= -3 && ax <= 6 && z >= 0 && z <= 4 - (ax >= 5 ? 1 : 0)) {
       if (y === -11) {
-        if (ax >= 2 && ax <= 5 && (z === 2 || (z === 3 && ax >= 4))) return ax === 2 ? 'P' : 'E';
-        if ((z === 3 && ax <= 2 && ax >= 1) || (z === 4 && ax >= 3)) return 'x';
+        // Big burning eyes, slanting down to the middle, white-hot at the centre, under a hard brow.
+        if (ax >= 2 && ax <= 5 && z >= 1 && z <= 3 && !(z === 3 && ax === 2) && !(z === 1 && ax === 5)) return z === 2 && (ax === 3 || ax === 4) ? 'P' : 'E';
+        if (z === 4 && ax >= 1) return 'x';
       }
       return ax === 0 && z >= 3 ? 'v' : 'k';
     }
     if (y === -11 && z === -1 && ax <= 4) return ax % 2 === 1 ? 'T' : '';
+    if (y === -11 && z === -2 && ax === 1 && d > 1) return 'T';
     if (y === -11 && ax === 3 && z < -1 && z >= -1 - Math.min(4, d)) return 'T';
     // Brow horns: from over the eyes, sweeping back and out.
     if (y >= -9 && y <= -2 && z === 4 + (y > -5 ? 1 : 0) && A(ax - (5 + (y + 9) * 0.55)) <= 0.6) return y >= -3 ? 'n' : 'k';

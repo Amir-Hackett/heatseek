@@ -13,10 +13,10 @@ export const SCENES = {
   title: {
     wraith: { s: 14, at: [722, 159], pose: { pitch: -0.36, yaw: 0.12, roll: 0.1 }, D: 60, jaw: 1 },
     fighter: { s: 12.5, at: [462, 418], pose: { yaw: 2.3, roll: -0.7, pitch: 0.35 }, D: 50, heat: 3 },
-    stalkers: [{ s: 7, at: [110, 320], pose: { yaw: -0.9, roll: 0.4 } }, { s: 6, at: [205, 440], pose: { yaw: -0.7, roll: 0.3 } }],
+    stalkers: [{ s: 7, at: [95, 435], pose: { yaw: -0.9, roll: 0.4 } }, { s: 6, at: [225, 520], pose: { yaw: -0.7, roll: 0.3 } }],
   },
   // Lost: the jaws on the fighter, breaking it into its cubes.
-  fed: { wraith: { s: 11, at: [235, 180], pose: { pitch: -0.4, yaw: 0.1, roll: 0.08 }, D: 60, jaw: 1 }, fighter: { s: 8, pose: { yaw: 0.5, roll: 0.35, pitch: -0.6 }, D: 50, heat: 3 } },
+  fed: { wraith: { s: 11, at: [235, 180], pose: { pitch: -0.4, yaw: 0.1, roll: 0.08 }, D: 60, jaw: 1 }, fighter: { s: 11, in: [1, -17, -7], pose: { yaw: -0.45, roll: 0.25 }, D: 50, heat: 6 } },
   // Survived: hurt and furious, it watches the fighter escape up and away.
   sore: { wraith: { s: 12, at: [236, 220], pose: { pitch: -0.6, yaw: -0.35 }, D: 60, jaw: 0.2 }, fighter: { s: 9, at: [330, 480], pose: { yaw: -0.5, roll: 0.6, pitch: -0.3 }, D: 50, heat: 2 } },
 };
@@ -48,15 +48,16 @@ function sparkSpray(ctx, x, y, clock, n = 24, reach = 70, seed = 0) {
 function overPicture(ctx, name, clock) {
   const S = SCENES[name], w = S.wraith, f = S.fighter;
   const bob = Math.sin(clock * 2) * 3;
-  bloom(ctx, w.at[0] + 60, w.at[1] + 40, 520, '#c01ab8', 0.35);
-  bloom(ctx, w.at[0], w.at[1], 320, name === 'sore' ? '#2a6aff' : '#ff2a5a', 0.3);
+  bloom(ctx, w.at[0], w.at[1], 320, name === 'sore' ? '#2a6aff' : '#ff2a5a', 0.18);
   drawVox(ctx, part(name, 'wraith', w), w.at[0], w.at[1], { rim: '#ff5ae0', glow: 0.9 + 0.2 * Math.sin(clock * 7) });
+  for (const side of [-1, 1]) { const [ex, ey] = onWraith(w, [side * 3.5, -11.5, 2]); bloom(ctx, ex, ey, 36, '#40f0ff', 0.6); }
   if (name === 'fed') {
-    // In the jaws, the fighter comes apart into its own cubes, sparks and fire pouring from the break.
-    const [x, y] = onWraith(w, [0, -13, -6]);
-    bloom(ctx, x, y + 30, 110, '#ff7a10', 0.5);
-    drawVox(ctx, part(name, 'fighter', f, { model: blownApart(FIGHTER, 0.85), k: 'b' }), x - 10, y + 24, { rim: '#ffb040', shadow: 0.7 });
-    sparkSpray(ctx, x - 10, y + 24, clock, 34, 100, 3);
+    // Caught between the fangs: the fighter's nose and one wing still whole, the rest breaking away in its cubes,
+    // sparks and fire pouring from the break.
+    const [x, y] = onWraith(w, f.in);
+    bloom(ctx, x, y, 120, '#ff7a10', 0.5);
+    drawVox(ctx, part(name, 'fighter', f, { model: blownApart(FIGHTER, 1.1, 7, (cx, cy) => cx <= 0 || cy >= 5), k: 'b' }), x, y, { rim: '#ffe0a0', shadow: 0.7, glow: 1.1 });
+    sparkSpray(ctx, x + 30, y + 10, clock, 34, 100, 3);
   } else {
     // The white-hot fighter escapes up and away.
     bloom(ctx, f.at[0], f.at[1] + bob, 110, '#ff9a30', 0.6);
@@ -90,21 +91,23 @@ function ruleLines(ctx, x, y, size, align = 'left') {
 function titlePicture(ctx, clock) {
   const S = SCENES.title, w = S.wraith, f = S.fighter;
   drawSpace(ctx, clock, true, 1);
-  // A burst of hot gold into magenta behind the jaws, its rays turning.
-  const [bx, by] = onWraith(w, [0, -10, -2]);
+  // Deep space, and one light in it: the furnace's heat pouring out of the throat, past the fighter.
+  const [bx, by] = onWraith(w, [0, -10, -2]), aim = Math.atan2(f.at[1] - by, f.at[0] - bx);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(bx, by, 0, bx, by, 620);
-  for (const [k, c] of [[0, 'rgba(255,224,128,1)'], [0.2, 'rgba(255,140,30,0.85)'], [0.45, 'rgba(255,40,140,0.55)'], [1, 'rgba(90,20,200,0)']]) g.addColorStop(k, c);
+  const g = ctx.createRadialGradient(bx, by, 0, bx, by, 560);
+  for (const [k, c] of [[0, 'rgba(255,236,160,1)'], [0.25, 'rgba(255,150,40,0.7)'], [0.6, 'rgba(255,70,20,0.22)'], [1, 'rgba(120,10,0,0)']]) g.addColorStop(k, c);
   ctx.fillStyle = g;
-  for (let i = 0; i < 24; i++) {
-    const a = i * 0.2618 + clock * 0.05;
-    ctx.beginPath(); ctx.moveTo(bx, by); ctx.arc(bx, by, 900, a, a + 0.12 + 0.05 * (i % 3)); ctx.fill();
+  for (let i = -4; i <= 4; i++) {
+    const a = aim + i * 0.11 + 0.02 * Math.sin(clock * 3 + i), half = 0.035 + 0.015 * ((i + 4) % 3);
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.arc(bx, by, 700, a - half, a + half); ctx.fill();
   }
-  bloom(ctx, bx, by, 330, '#ff8a20', 0.9);
+  bloom(ctx, bx, by, 190, '#ff8a20', 0.8);
   ctx.restore();
   for (const st of S.stalkers) drawVox(ctx, closeUp(`ts${st.s}`, 'stalker', st.s, { pose: st.pose, D: 34, locked: true }), st.at[0], st.at[1], { rim: '#ff5ae0', shadow: 0.5 });
   drawVox(ctx, part('title', 'wraith', w), w.at[0], w.at[1], { rim: '#ff5ae0', glow: 1 + 0.25 * Math.sin(clock * 7) });
+  // Its eyes, burning: seen in one beat.
+  for (const side of [-1, 1]) { const [ex, ey] = onWraith(w, [side * 3.5, -11.5, 2]); bloom(ctx, ex, ey, 46, '#40f0ff', 0.75); bloom(ctx, ex, ey, 16, '#ffffff', 0.7); }
   // The fighter tears away under the teeth, its exhaust pouring back into the furnace.
   const [tx, ty] = onWraith(w, [0, -8, -5]);
   flameTrail(ctx, f.at[0] + 40, f.at[1] - 30, tx, ty, clock, 20);
@@ -143,16 +146,16 @@ export const HOT = ['#ffffff', '#fff2a0', '#ffc040', '#ff7a1a', '#ff3a1a'];
 const COLD_RED = ['#ffffff', '#ffd0e0', '#ff7a9a', '#ff3a5a', '#c0102a'];
 
 /** HEATSEEK, huge, in neon pixel letters: white and cyan above, magenta below, a stepped block shadow, a glow. */
-export function logo(ctx, x, y, size) {
-  letter(ctx, 'HEATSEEK', x, y, size, { fill: ['#ffffff', '#b0fcff', '#30e8ff', '#30e8ff', '#ff8aec', '#ff5ae0', '#ff3ad8'], depth: [size * 0.08, size * 0.1, '#5a0a6a'], glow: '#1a0024', glowBlur: size * 0.3, ow: 4, wide: 1.2 });
+export function logo(ctx, x, y, size, lines = ['HEATSEEK']) {
+  lines.forEach((t, i) => letter(ctx, t, x, y + i * size * 1.3, size, { fill: ['#ffffff', '#b0fcff', '#30e8ff', '#30e8ff', '#ff8aec', '#ff5ae0', '#ff3ad8'], depth: [size * 0.08, size * 0.1, '#5a0a6a'], glow: '#1a0024', glowBlur: size * 0.3, ow: 4, wide: 1.2 }));
 }
 
-/** Title: the bite, the logo, the run's length, one button, the rule. */
+/** Title: the bite, the logo (two big lines), the run's length, one button, the rule. */
 export function drawTitle(ctx, demo, clock) {
   titlePicture(ctx, clock);
-  logo(ctx, 30, 60, 60);
-  letter(ctx, '60 SECONDS', 34, 120, 18, { fill: '#ffe41a', wide: 1.3, ow: 4, glow: '#0a0018', glowBlur: 12 });
-  button(ctx, 'PRESS ← → TO FLY', 30, 180, clock, 'left', 20);
+  logo(ctx, 30, 70, 76, ['HEAT', 'SEEK']);
+  letter(ctx, '60 SECONDS', 34, 250, 22, { fill: '#ffe41a', wide: 1.3, ow: 4, glow: '#0a0018', glowBlur: 12 });
+  button(ctx, 'PRESS ← → TO FLY', 30, 318, clock, 'left', 20);
   ruleLines(ctx, 932, 530, 24, 'right');
 }
 
