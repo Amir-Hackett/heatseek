@@ -11,12 +11,12 @@ import { FIGHTER, project, poseMatrix, turn } from './voxels.js';
 export const SCENES = {
   // The instant before the bite: jaws wide over the gold fighter tearing away, stalkers closing from the side.
   title: {
-    wraith: { s: 14, at: [722, 159], pose: { pitch: -0.36, yaw: 0.12, roll: 0.1 }, D: 60, jaw: 1 },
-    fighter: { s: 12.5, at: [462, 418], pose: { yaw: 2.3, roll: -0.7, pitch: 0.35 }, D: 50, heat: 6 },
+    wraith: { s: 15, at: [715, 165], pose: { pitch: -0.35, yaw: 0.1, roll: 0.06 }, D: 60, jaw: 0.5 },
+    fighter: { s: 11.5, at: [515, 408], pose: { yaw: 2.3, roll: -0.7, pitch: 0.35 }, D: 50, heat: 6 },
     stalkers: [{ s: 7, at: [95, 435], pose: { yaw: -0.9, roll: 0.4 } }, { s: 6, at: [225, 520], pose: { yaw: -0.7, roll: 0.3 } }],
   },
   // Lost: the jaws on the fighter, breaking it into its cubes.
-  fed: { wraith: { s: 11, at: [235, 180], pose: { pitch: -0.4, yaw: 0.1, roll: 0.08 }, D: 60, jaw: 1 }, fighter: { s: 11, in: [1, -17, -7], pose: { yaw: -0.45, roll: 0.25 }, D: 50, heat: 6 } },
+  fed: { wraith: { s: 11, at: [235, 175], pose: { pitch: -0.35, yaw: 0.1, roll: 0.06 }, D: 60, jaw: 0.5 }, fighter: { s: 8.5, in: [1, -13, -5], pose: { yaw: -0.45, roll: 0.25 }, D: 50, heat: 6 } },
   // Survived: hurt and furious, it watches the fighter escape up and away.
   sore: { wraith: { s: 12, at: [236, 220], pose: { pitch: -0.6, yaw: -0.35 }, D: 60, jaw: 0.2 }, fighter: { s: 9, at: [330, 480], pose: { yaw: -0.5, roll: 0.6, pitch: -0.3 }, D: 50, heat: 2 } },
 };
@@ -24,6 +24,8 @@ export const SCENES = {
 function part(name, kind, p, extra = {}) {
   return closeUp(`${name}${kind}${extra.k ?? ''}`, kind, p.s, { pose: p.pose, D: p.D, jaw: p.jaw, heat: p.heat, ...extra });
 }
+/** The middle of the Wraith's eye on a side (-1 or 1), in its cube units. */
+const EYE = (side) => [side * 3.5, -9.5, 3.5];
 /** The screen px of a point of a scene's Wraith (in its cube units). */
 function onWraith(p, v) {
   const q = project(turn(poseMatrix(p.pose), v), p.s, p.D);
@@ -50,7 +52,7 @@ function overPicture(ctx, name, clock) {
   const bob = Math.sin(clock * 2) * 3;
   bloom(ctx, w.at[0], w.at[1], 320, name === 'sore' ? '#2a6aff' : '#ff2a5a', 0.18);
   drawVox(ctx, part(name, 'wraith', w), w.at[0], w.at[1], { rim: '#ff5ae0', glow: 0.9 + 0.2 * Math.sin(clock * 7) });
-  for (const side of [-1, 1]) { const [ex, ey] = onWraith(w, [side * 3.5, -11.5, 2]); bloom(ctx, ex, ey, 36, '#40f0ff', 0.6); }
+  for (const side of [-1, 1]) { const [ex, ey] = onWraith(w, EYE(side)); bloom(ctx, ex, ey, 30, '#ffb020', 0.5); }
   if (name === 'fed') {
     // Caught between the fangs: the fighter's nose and one wing still whole, the rest breaking away in its cubes,
     // sparks and fire pouring from the break.
@@ -92,7 +94,7 @@ function titlePicture(ctx, clock) {
   const S = SCENES.title, w = S.wraith, f = S.fighter;
   drawSpace(ctx, clock, true, 1);
   // Deep space, and one light in it: the furnace's heat pouring out of the throat, past the fighter.
-  const [bx, by] = onWraith(w, [0, -10, -2]), aim = Math.atan2(f.at[1] - by, f.at[0] - bx);
+  const [bx, by] = onWraith(w, [0, -6, -7]), aim = Math.atan2(f.at[1] - by, f.at[0] - bx);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const g = ctx.createRadialGradient(bx, by, 0, bx, by, 560);
@@ -107,9 +109,9 @@ function titlePicture(ctx, clock) {
   for (const st of S.stalkers) drawVox(ctx, closeUp(`ts${st.s}`, 'stalker', st.s, { pose: st.pose, D: 34, locked: true }), st.at[0], st.at[1], { rim: '#ff5ae0', shadow: 0.5 });
   drawVox(ctx, part('title', 'wraith', w), w.at[0], w.at[1], { rim: '#ff5ae0', glow: 1 + 0.25 * Math.sin(clock * 7) });
   // Its eyes, burning: seen in one beat.
-  for (const side of [-1, 1]) { const [ex, ey] = onWraith(w, [side * 3.5, -11.5, 2]); bloom(ctx, ex, ey, 46, '#40f0ff', 0.75); bloom(ctx, ex, ey, 16, '#ffffff', 0.7); }
+  for (const side of [-1, 1]) { const [ex, ey] = onWraith(w, EYE(side)); bloom(ctx, ex, ey, 40, '#ffb020', 0.6); }
   // The fighter tears away under the teeth, its exhaust pouring back into the furnace.
-  const [tx, ty] = onWraith(w, [0, -8, -5]);
+  const [tx, ty] = onWraith(w, [0, -6, -7]);
   flameTrail(ctx, f.at[0] + 40, f.at[1] - 30, tx, ty, clock, 20);
   bloom(ctx, f.at[0], f.at[1], 230, '#ffb030', 0.75);
   drawVox(ctx, part('title', 'fighter', f), f.at[0], f.at[1], { rim: '#fff0c0', shadow: 0.6, glow: 1.2 });
@@ -155,7 +157,7 @@ export function drawTitle(ctx, demo, clock) {
   titlePicture(ctx, clock);
   logo(ctx, 30, 70, 76, ['HEAT', 'SEEK']);
   letter(ctx, '60 SECONDS', 34, 250, 22, { fill: '#ffe41a', wide: 1.3, ow: 4, glow: '#0a0018', glowBlur: 12 });
-  button(ctx, 'PRESS ← → TO FLY', 30, 318, clock, 'left', 20);
+  button(ctx, 'PRESS ← → TO FLY', 30, 318, clock, 'left', 22);
   ruleLines(ctx, 932, 530, 24, 'right');
 }
 
@@ -177,9 +179,10 @@ export function drawGameOver(ctx, run, clock) {
   const x = 700;
   const head = won ? 'YOU SURVIVED' : 'SIGNAL LOST';
   letter(ctx, head, x, 62, fitSize(head, 40, 440, 0.24), { fill: won ? HOT : COLD_RED, depth: [3, 5, won ? '#7a0828' : '#4a0010'], glow: won ? 'rgba(255,90,30,0.8)' : 'rgba(255,40,80,0.7)', glowBlur: 16, slant: 0.1, weight: 0.24, align: 'center' });
-  letter(ctx, run.cause, x, 112, fitSize(run.cause, 17, 440, 0.2, 1.05), { fill: '#ffffff', align: 'center', wide: 1.05 });
+  // Every line here at least 21 px: 8 px on a picture shrunk to 382 wide.
+  letter(ctx, run.cause, x, 112, fitSize(run.cause, 22, 440, 0.2, 1.05), { fill: '#ffffff', align: 'center', wide: 1.05 });
 
-  letter(ctx, 'FINAL SCORE', x, 158, 14, { fill: '#7af6ff', ink: null, align: 'center' });
+  letter(ctx, 'FINAL SCORE', x, 156, 21, { fill: '#7af6ff', ink: '#05010c', align: 'center' });
   const score = num(run.score);
   const big = fitSize(score, 64, 430, 0.22, 1.05);
   letter(ctx, score, x, 212, big, { fill: ['#ffffff', '#ffe070'], glow: 'rgba(255,220,120,0.6)', glowBlur: 18, weight: 0.22, wide: 1.05, align: 'center' });
@@ -193,7 +196,7 @@ export function drawGameOver(ctx, run, clock) {
     ctx.fillStyle = i < rank.stars ? '#ff8a1a' : '#2c2440';
     ctx.beginPath(); ctx.roundRect(rx + tw + 18 + i * 22, 274, 14, 32, 3); ctx.fill();
   }
-  letter(ctx, rank.next ? `NEXT: ${rank.next.title} AT ${num(rank.next.at)}` : 'THE TOP CLASS', x, 334, 16, { fill: '#ffffff', align: 'center', wide: 1.05 });
+  letter(ctx, rank.next ? `NEXT: ${rank.next.title} AT ${num(rank.next.at)}` : 'THE TOP CLASS', x, 336, 21, { fill: '#ffffff', align: 'center', wide: 1.05 });
 
   // Three true figures of the run.
   const figures = [[`x${heatMultiplier(run.stats.maxHeat)}`, 'PEAK HEAT'], [String(run.stats.kills), 'DOWNED'], [num(run.best), run.newBest ? 'NEW BEST' : 'BEST']];
@@ -202,13 +205,13 @@ export function drawGameOver(ctx, run, clock) {
     ctx.save();
     ctx.globalAlpha = 0.6;
     ctx.fillStyle = '#05010c';
-    ctx.beginPath(); ctx.roundRect(cx - 68, 362, 136, 72, 10); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(cx - 72, 360, 144, 88, 10); ctx.fill();
     ctx.restore();
-    const vs = fitSize(v, 28, 120);
-    letter(ctx, v, cx, 390, vs, { fill: i === 2 && run.newBest ? ['#ffffff', '#3dffb4'] : '#ffffff', align: 'center' });
-    letter(ctx, l, cx, 420, 12, { fill: '#7af6ff', ink: null, align: 'center' });
+    const vs = fitSize(v, 30, 128);
+    letter(ctx, v, cx, 388, vs, { fill: i === 2 && run.newBest ? ['#ffffff', '#3dffb4'] : '#ffffff', align: 'center' });
+    letter(ctx, l, cx, 426, 21, { fill: '#7af6ff', ink: '#05010c', align: 'center', wide: 0.9 });
   });
 
-  if (run.overT > 0.9) button(ctx, 'PRESS ← → TO FLY AGAIN', x, 500, clock, 'center', 16);
+  if (run.overT > 0.9) button(ctx, 'PRESS ← → TO FLY AGAIN', x, 506, clock, 'center', 22);
 }
 

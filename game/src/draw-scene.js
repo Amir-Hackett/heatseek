@@ -2,7 +2,7 @@
 import { W, H, SHIP, VENT } from './rules.js';
 import { lockedOn, warpOf } from './horde.js';
 import { strikeLine } from './wraith.js';
-import { placeMessages, labelSpot } from './heat-score.js';
+import { placeMessages, labelSpot, LABEL_VENT } from './heat-score.js';
 import { drawShip, drawAlien, drawWraith, drawBolt, drawHazard, drawHeatCore, drawVent, drawParticles, drawBlasts, LOOK } from './draw-ships.js';
 import { canvas, bloom, letter } from './draw-neon.js';
 
@@ -110,7 +110,7 @@ export function drawLock(ctx, run, clock) {
   ctx.save();
   // The strike lane: a thin red beam from its jaws with marching chevrons, stopping short of the fighter so the
   // fighter is always seen clear of it.
-  const pts = [[w.x, w.y + 60], ...strikeLine(run)].filter(([, y]) => y < SHIP.y - 64);
+  const pts = strikeLine(run).filter(([, y]) => y > w.y + 150 && y < SHIP.y - 64);
   ctx.strokeStyle = '#ff2a3a';
   ctx.shadowColor = '#ff2a3a';
   ctx.shadowBlur = 10;
@@ -227,7 +227,7 @@ export function drawRunScene(ctx, run, o = {}) {
     if (spot) {
       const hot = ship.heat >= 5;
       letter(ctx, spot.text, spot.x, SHIP.y - 2, spot.size, { fill: hot ? ['#ffffff', '#ffb040'] : ship.heat ? '#ff8af0' : '#a0f8ff', align: spot.align, weight: 0.22 });
-      if (spot.vent) letter(ctx, spot.vent, spot.x, SHIP.y + 28, 13, { fill: ['#ffffff', '#ffe070'], align: spot.align, weight: 0.22, wide: 1 });
+      if (spot.vent) letter(ctx, spot.vent, spot.x, SHIP.y + 32, LABEL_VENT, { fill: ['#ffffff', '#ffe070'], align: spot.align, weight: 0.22, wide: 1 });
     }
   }
 
