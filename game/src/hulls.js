@@ -1,36 +1,7 @@
 // Hulls: every ship as smooth outlines: the same outlines the art fills and the hit test reads, so a hit is exactly
 // what is drawn. Pure (no DOM). Outlines are written as control points (half of a symmetric shape, mirrored) and
-// smoothed by corner cutting; a point with a third value 1 stays a sharp corner (a fang, a horn, a wingtip).
-
-/** Corner cutting (Chaikin), keeping sharp points: a few rounds turn a control polygon into a smooth outline. */
-export function smooth(pts, rounds = 3) {
-  let p = pts;
-  for (let k = 0; k < rounds; k++) {
-    const out = [];
-    for (let i = 0; i < p.length; i++) {
-      const a = p[i], b = p[(i + 1) % p.length];
-      if (a[2]) out.push(a);
-      out.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]);
-      out.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
-    }
-    p = out;
-  }
-  return p;
-}
-
-/** A symmetric outline from its right half (listed from the top of the centre line round to its bottom). */
-export function mirror(half) {
-  return [...half, ...half.slice(1, -1).reverse().map(([x, y, s]) => [-x, y, s])];
-}
-
-const sym = (half, rounds = 3) => smooth(mirror(half), rounds);
-/** The left-hand twin of a right-hand part. */
-export const flip = (poly) => poly.map(([x, y]) => [-x, y]);
-
-/** A fang from a base (x0..x1 at y) to its tip: a sharp, slightly curved triangle. */
-function fang(x0, x1, y, tx, ty) {
-  return smooth([[x0, y], [(x0 + tx) / 2 + (x1 - x0) * 0.15, (y + ty) / 2], [tx, ty, 1], [x1, y]], 2);
-}
+// smoothed by corner cutting; a point with a third value 1 stays a sharp corner (a fang, a horn, a wingtip). The shape
+// helpers (smooth, mirror, sym, flip, fang) are at the end of the file.
 
 // ---- The Wraith: a face. Units: about 300 wide and 280 tall, centred on the bridge of its nose. ----
 
@@ -250,4 +221,42 @@ export function maskGap(a, ax, ay, b, bx, by, limit = Infinity) {
     }
   }
   return best;
+}
+
+// ---- Shape helpers (function declarations, so the outlines above can use them as the module loads). ----
+
+/** Corner cutting (Chaikin), keeping sharp points: a few rounds turn a control polygon into a smooth outline. */
+export function smooth(pts, rounds = 3) {
+  let p = pts;
+  for (let k = 0; k < rounds; k++) {
+    const out = [];
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i], b = p[(i + 1) % p.length];
+      if (a[2]) out.push(a);
+      out.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]);
+      out.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+    }
+    p = out;
+  }
+  return p;
+}
+
+/** A symmetric outline from its right half (listed from the top of the centre line round to its bottom). */
+export function mirror(half) {
+  return [...half, ...half.slice(1, -1).reverse().map(([x, y, s]) => [-x, y, s])];
+}
+
+/** A smooth symmetric outline from its right half. */
+function sym(half, rounds = 3) {
+  return smooth(mirror(half), rounds);
+}
+
+/** The left-hand twin of a right-hand part. */
+export function flip(poly) {
+  return poly.map(([x, y]) => [-x, y]);
+}
+
+/** A fang from a base (x0..x1 at y) to its tip: a sharp, slightly curved triangle. */
+function fang(x0, x1, y, tx, ty) {
+  return smooth([[x0, y], [(x0 + tx) / 2 + (x1 - x0) * 0.15, (y + ty) / 2], [tx, ty, 1], [x1, y]], 2);
 }
