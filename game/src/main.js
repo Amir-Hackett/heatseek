@@ -1,4 +1,4 @@
-// Boot: title (over a live demo sortie) → 60-second run → game over → restart. Fixed 60 Hz steps, drawn every frame.
+// Boot: title → 60-second run → game over → restart. Fixed 60 Hz steps, drawn every frame.
 import { W, H } from './rules.js';
 import { newRun, stepRun, restartRun, secondsLeft, STEP } from './run.js';
 import { autopilot } from './autopilot.js';

@@ -260,11 +260,15 @@ let gl = null, prog = null, glCanvas = null, failed = false;
 function setup() {
   if (gl || failed) return !!gl;
   try {
-    // ?solid=0 shows the painted art, as a machine without WebGL would.
-    if (new URLSearchParams(location.search).get('solid') === '0') throw new Error('off by request');
+    // ?solid=0 shows the painted art, as does a software renderer (its first bake takes seconds) unless ?solid=1.
+    const want = new URLSearchParams(location.search).get('solid');
+    if (want === '0') throw new Error('off by request');
     glCanvas = document.createElement('canvas');
     gl = glCanvas.getContext('webgl', { premultipliedAlpha: false, preserveDrawingBuffer: true, antialias: false });
     if (!gl) throw new Error('no webgl');
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const rn = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '';
+    if (want !== '1' && /swiftshader|llvmpipe|software/i.test(rn)) throw new Error('software renderer');
     const sh = (type, src) => {
       const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));

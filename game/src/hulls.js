@@ -57,7 +57,7 @@ export const WRAITH_CHEEK = smooth([[64, -12, 1], [118, -18, 1], [100, 10], [72,
 
 // ---- The fighter: a sharp dart with swept wings and twin engines, its nose up the screen. ----
 export const FIGHTER_HULL = sym([[0, -70, 1], [9, -50], [13, -24], [18, -10], [68, 22, 1], [66, 34, 1], [34, 28], [26, 46, 1], [12, 48], [0, 42]], 3);
-/** The core of the fuselage, where the spine light burns: fire must touch it to cost a shield (a graze of a wing or
+/** The fuselage core: fire must touch it to cost a shield (a graze of a wing or
  *  the nose is forgiven). */
 export const FIGHTER_CORE = sym([[0, -44, 1], [11, -30], [16, -10], [20, 10], [20, 40, 1], [0, 40]], 3);
 export const FIGHTER_CANOPY = sym([[0, -46], [6, -36], [6, -18], [0, -12]], 3);

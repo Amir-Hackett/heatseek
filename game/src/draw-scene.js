@@ -1,4 +1,4 @@
-// The live scene from a run's state: the sector's nebula and its star, the formation, the Wraith, fire, the fighter.
+// The live scene from a run's state.
 import { W, H, SHIP, VENT } from './rules.js';
 import { lockedOn, warpOf } from './horde.js';
 import { strikeLine, arrival } from './wraith.js';
