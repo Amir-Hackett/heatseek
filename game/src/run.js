@@ -1,5 +1,5 @@
 // One 60-second sortie: rising sectors, hits, heat, game over and a clean restart. Pure and seeded: no DOM, no clock.
-import { RUN_SECONDS, ZONES, HUNTERS, HEARTS, SHIP, SHOT, VENT, DROP, HORDE, WRAITH, CLOSE_CALL_PX, MAX_HEAT, W, H, zoneAt, heatMultiplier } from './rules.js';
+import { RUN_SECONDS, ZONES, HUNTERS, HEARTS, SHIP, SHOT, VENT, DROP, HORDE, WRAITH, CLOSE_CALL_PX, W, H, zoneAt } from './rules.js';
 import { newShip, flyShip, autoFireCannon, ventHeat, heatUp, gapToShip } from './ship.js';
 import { wraithStirs, moveWraith, wraithDowned } from './wraith.js';
 import { spawnHorde, moveHorde, huntShip } from './horde.js';
@@ -217,7 +217,7 @@ function moveDrops(run, dt) {
     if (Math.hypot(d.x - ship.x, d.y - SHIP.y) < DROP.catchR) {
       heatUp(ship, d.v);
       run.stats.maxHeat = Math.max(run.stats.maxHeat, ship.heat);
-      if (ship.heat >= MAX_HEAT) popup(run, `MAX HEAT x${heatMultiplier(MAX_HEAT)}`, ship.x, 300, 'heat', 3);
+      // (Max heat is told once, by the call to act: "MAX HEAT / ↓ VENT +N", not by a popup per core.)
       burst(run, d.x, d.y, 12, 'heat', 160);
       run.events.push('catch');
       continue;

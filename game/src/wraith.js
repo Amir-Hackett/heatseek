@@ -74,9 +74,10 @@ export function moveWraith(run, dt) {
   if (want !== w.turn && w.turnT <= 0) { w.turn += Math.sign(want - w.turn); w.turnT = 0.07; }
 }
 
-/** The box the Wraith fills now (its hull as drawn, with a margin for its glow), or null when it is not hunting. */
-export function wraithBox(w) {
-  if (!w || w.state === 'retreat') return null;
+/** The box the Wraith fills now (its hull as drawn, with a margin for its glow), or null when it is not hunting
+ *  (`even` also gives it while it pulls back, when its face is still there to keep clear). */
+export function wraithBox(w, even = false) {
+  if (!w || (w.state === 'retreat' && !even)) return null;
   const f = hitFrame('wraith', w.turn ?? 0, wraithMood(w));
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const r of f.rects) { x0 = Math.min(x0, r[0]); y0 = Math.min(y0, r[1]); x1 = Math.max(x1, r[2]); y1 = Math.max(y1, r[3]); }

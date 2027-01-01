@@ -76,7 +76,7 @@ export function keepOut(run) {
   const boxes = [{ x0: 0, y0: 0, x1: W, y1: PANEL_H }, { x0: 0, y0: H - 52, x1: W, y1: H }];
   // The fighter with its multiplier label, which rides on either side of it.
   if (!run.over) boxes.push({ x0: run.ship.x - 170, y0: SHIP.y - 76, x1: run.ship.x + 170, y1: H });
-  const f = wraithBox(run.wraith);
+  const f = wraithBox(run.wraith, true);
   if (f) boxes.push(f);
   // Every alien's face in the sky (its drawn hull, a little inside its box: the eyes and the mouth).
   for (const e of run.enemies) {
@@ -130,7 +130,7 @@ export function placeMessages(run) {
   const out = { call: null, popups: [] };
   const c = callout(run);
   if (c) {
-    const f = wraithBox(run.wraith);
+    const f = wraithBox(run.wraith, true);
     let sizes = c.lines.map((_, i) => CALL_SIZE[Math.min(i, 2)]);
     const widest = (z) => Math.max(...c.lines.map(([t], i) => textWidth(t, z[i], 0.22, 1))) + 12;
     // Beside the Wraith the lines shrink, if they must, to fit the room on the wider side.

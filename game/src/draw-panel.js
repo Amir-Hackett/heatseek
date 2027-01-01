@@ -1,6 +1,6 @@
-// The instrument panel: one row of large values across the top (score, heat and its meter, time, sector), the
-// shields and the vent along the bottom. Four colours, used the same way everywhere:
-// cyan frames, white values, yellow for heat and score gain, magenta for warnings and prompts.
+// The instrument panel: one dark band of large drawn values across the top (score, heat and its meter, time, the
+// sector as "n OF 4"), the shields and the vent at the bottom left, what a new sector brings at the bottom right.
+// Small cyan labels, white values, yellow and orange for heat and score gain, the sector's own colour for its name.
 import { W, H, ZONES, MAX_HEAT, VENT, HEARTS, heatMultiplier } from './rules.js';
 import { secondsLeft } from './run.js';
 import { PANEL_H, newsShows } from './heat-score.js';
