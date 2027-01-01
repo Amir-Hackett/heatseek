@@ -10,6 +10,7 @@ uniform float uJaw, uSquint, uFire, uGlee, uHurt, uNeck; uniform vec3 uLook;
 uniform mat3 uShipRot; uniform vec3 uShipPos; uniform float uShipScale, uShipOn, uHeat, uCrumple;
 uniform vec3 uKey, uRim, uFireP; uniform float uRimK, uFireK;
 
+float gGlass = 1.0;
 mat3 tr(mat3 m) { return mat3(m[0][0], m[1][0], m[2][0], m[0][1], m[1][1], m[2][1], m[0][2], m[1][2], m[2][2]); }
 float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
 float sdE(vec3 p, vec3 r) { float k0 = length(p / r); float k1 = length(p / (r * r)); return k0 * (k0 - 1.0) / k1; }
@@ -118,8 +119,13 @@ vec2 hull(vec3 p) {
   float ft = clamp(f.y / 0.26, 0.0, 1.0);
   a = smin(a, max(max(abs(f.x) - 0.012, max(-f.y, f.y - 0.26)), max((f.z - mix(0.1, -0.1, ft)) * 0.8, mix(-0.2, -0.22, ft) - f.z)) - 0.006, 0.03);
   vec2 r = vec2(a, 5.0);
-  float can = sdE(p - vec3(0.0, 0.095, 0.42), vec3(0.06, 0.065, 0.22));
-  if (can < r.x) r = vec2(can, 6.0);
+  float can = sdE(p - vec3(0.0, 0.13, 0.32), vec3(0.14, 0.16, 0.33));
+  if (gGlass > 0.5 && can < r.x) r = vec2(can, 6.0);
+  // Under the bubble, the pilot: helmet (8), and body and an arm hard on the stick (9).
+  float hel = length(p - vec3(0.0, 0.17, 0.3)) - 0.1;
+  if (hel < r.x) r = vec2(hel, 8.0);
+  float suit = min(sdE(p - vec3(0.0, 0.06, 0.27), vec3(0.08, 0.06, 0.06)), sdRC(p, vec3(0.06, 0.08, 0.28), vec3(0.02, 0.05, 0.4), 0.022, 0.017));
+  if (suit < r.x) r = vec2(suit, 9.0);
   float noz = sdE(q - vec3(0.15, -0.01, -0.73), vec3(0.06, 0.06, 0.03));
   if (noz < r.x) r = vec2(noz, 7.0);
   return r;
@@ -242,14 +248,42 @@ vec3 shade(vec3 p, vec3 n, vec3 v, float m) {
     float hot = max(smoothstep(0.05, 0.0, ps.z - mix(-0.52, -0.5, tq)) * step(0.12, qs.x) * step(abs(ps.y), 0.06), smoothstep(-0.64, -0.7, ps.z) * step(length(qs.xy - vec2(0.15, -0.01)), 0.1));
     col = alb * (1.0 - 0.4 * uCrumple + 0.4 * dif) * (0.5 + 0.5 * ao) + sp + hotColour(hot) * hot * (0.4 + 2.0 * uHeat) + hotColour(0.8) * 1.4 * smoothstep(0.13, 0.0, qs.x) * step(qs.y, 0.2) * (1.0 - 0.6 * uCrumple);
     col = mix(col, vec3(0.2, 1.4, 1.6), min(neon, 1.0));
-    col += uRim * rim * 0.7;
+    col = col * (1.0 - 0.5 * smoothstep(0.004, 0.0, abs(fract(ps.z * 4.0 + 0.5) - 0.5) * 0.25) * (1.0 - wing)) + uRim * rim * 0.7;
   } else if (m < 6.5) {
-    float sp = pow(max(dot(n, H), 0.0), 80.0);
-    col = vec3(0.02, 0.05, 0.1) + vec3(0.5, 0.9, 1.0) * sp + vec3(0.2, 0.6, 1.0) * fres * 0.5;
-  } else {
+    col = vec3(0.02, 0.05, 0.1) + vec3(1.0, 0.95, 0.9) * pow(max(dot(n, H), 0.0), 80.0) + vec3(0.3, 0.7, 1.0) * fres;
+  } else if (m < 7.5) {
     col = hotColour(0.9) * 3.0;
+  } else {
+    // The pilot, twisted round over the right shoulder to look back into the jaws: visor up, eyes wide, mouth open.
+    vec3 hp = (tr(uShipRot) * (p - uShipPos) / uShipScale - vec3(0.0, 0.17, 0.3)) / 0.1;
+    vec3 f = vec3(dot(hp, vec3(0.387, 0.0, 0.922)), dot(hp, vec3(-0.682, 0.672, 0.286)), dot(hp, vec3(0.62, 0.74, -0.26)));
+    vec2 e = vec2(f.x - sign(f.x) * 0.25, f.y - 0.08);
+    float face = step(length(f.xy + vec2(0.0, 0.1)), 0.7) * step(0.3, f.z);
+    vec3 alb = mix(vec3(0.92, 0.94, 1.0), vec3(1.0, 0.35, 0.05), step(abs(f.x), 0.13) * step(f.z, 0.2));
+    alb = mix(alb, vec3(0.04, 0.08, 0.16), step(0.5, f.y) * step(f.y, 0.85) * step(0.0, f.z));
+    vec3 skin = mix(vec3(0.9, 0.6, 0.45), vec3(1.0), step(length(e), 0.15));
+    skin = mix(skin, vec3(0.03), max(step(length(e + vec2(0.05, 0.0)), 0.06), step(abs(length(e + vec2(0.0, 0.1)) - 0.27), 0.035) * step(0.14, e.y)));
+    skin = mix(skin, vec3(0.25, 0.02, 0.02), step(length((f.xy + vec2(0.0, 0.34)) / vec2(0.13, 0.1)), 1.0));
+    alb = m > 8.5 ? vec3(0.1, 0.12, 0.2) : mix(alb, skin, face);
+    col = alb * (keyC * dif + 0.35) * ao + pow(max(dot(n, H), 0.0), 40.0) * dif * 0.5 + fire * alb * 2.0 + uRim * rim * 0.4;
   }
+  // The burst's light along one side of the fighter.
+  if (m > 4.5 && abs(m - 6.0) > 0.5) col += vec3(1.0, 0.45, 0.75) * pow(max(dot(n, normalize(vec3(0.6, 0.5, -0.6))), 0.0), 2.0) * 0.6;
   return col;
+}
+
+// March a ray from t: (distance, material, coverage), a ray grazing an edge within a pixel making it soft.
+vec3 march(vec3 ro, vec3 rd, float t) {
+  float mk = 2.0, tm = 0.0, px = 2.0 * tan(uFov * 0.5) / uFull.y;
+  for (int i = 0; i < 170; i++) {
+    vec2 h = map(ro + rd * t);
+    float k = h.x / (t * px);
+    if (k < 0.3) return vec3(t, h.y, 1.0);
+    if (k < mk) { mk = k; tm = t; }
+    t += h.x * 0.8;
+    if (t > 40.0) break;
+  }
+  return vec3(tm, map(ro + rd * tm).y, min(2.0 - mk, 1.0));
 }
 
 void main() {
@@ -258,18 +292,19 @@ void main() {
   vec3 rt = normalize(cross(fw, vec3(0.0, 1.0, 0.0)));
   vec3 up = cross(rt, fw);
   vec3 rd = normalize(fw / tan(uFov * 0.5) * 0.5 + uv.x * rt + uv.y * up);
-  float t = 0.0; vec2 h = vec2(0.0); bool hit = false;
-  for (int i = 0; i < 160; i++) {
-    h = map(uCamPos + rd * t);
-    if (h.x < 0.0008 * t) { hit = true; break; }
-    t += h.x * 0.8;
-    if (t > 40.0) break;
+  vec3 r = march(uCamPos, rd, 0.01);
+  if (r.z <= 0.0) { gl_FragColor = vec4(0.0); return; }
+  vec3 p = uCamPos + rd * r.x, n = normalAt(p);
+  vec3 col = shade(p, n, -rd, r.y);
+  if (r.y > 5.5 && r.y < 6.5) {
+    // Through the glass to the pilot, the light glancing off it.
+    gGlass = 0.0;
+    vec3 s = march(uCamPos, rd, r.x), q = uCamPos + rd * s.x;
+    float fr = 1.0 - abs(dot(n, rd));
+    if (s.z > 0.0) col = mix(shade(q, normalAt(q), -rd, s.y), col, 0.2 + 0.6 * fr * fr); else r.z *= 0.3 + 0.7 * fr;
   }
-  if (!hit) { gl_FragColor = vec4(0.0); return; }
-  vec3 p = uCamPos + rd * t;
-  vec3 col = shade(p, normalAt(p), -rd, h.y);
   col = pow(1.0 - exp(-col * 1.25), vec3(0.88));
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(col, r.z);
 }`;
 
 const VERT = 'attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }';
