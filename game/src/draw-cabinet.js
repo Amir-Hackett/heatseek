@@ -12,7 +12,7 @@ export const SCENES = {
   // The instant before the bite: jaws wide over the gold fighter tearing away, stalkers closing from the side.
   title: {
     wraith: { s: 14, at: [722, 159], pose: { pitch: -0.36, yaw: 0.12, roll: 0.1 }, D: 60, jaw: 1 },
-    fighter: { s: 12.5, at: [462, 418], pose: { yaw: 2.3, roll: -0.7, pitch: 0.35 }, D: 50, heat: 3 },
+    fighter: { s: 12.5, at: [462, 418], pose: { yaw: 2.3, roll: -0.7, pitch: 0.35 }, D: 50, heat: 6 },
     stalkers: [{ s: 7, at: [95, 435], pose: { yaw: -0.9, roll: 0.4 } }, { s: 6, at: [225, 520], pose: { yaw: -0.7, roll: 0.3 } }],
   },
   // Lost: the jaws on the fighter, breaking it into its cubes.
@@ -56,7 +56,7 @@ function overPicture(ctx, name, clock) {
     // sparks and fire pouring from the break.
     const [x, y] = onWraith(w, f.in);
     bloom(ctx, x, y, 120, '#ff7a10', 0.5);
-    drawVox(ctx, part(name, 'fighter', f, { model: blownApart(FIGHTER, 1.1, 7, (cx, cy) => cx <= 0 || cy >= 5), k: 'b' }), x, y, { rim: '#ffe0a0', shadow: 0.7, glow: 1.1 });
+    drawVox(ctx, part(name, 'fighter', f, { model: blownApart(FIGHTER, 1, 7, (cx, cy) => cx <= 0 || cy >= 3), k: 'b' }), x, y, { rim: '#ffe0a0', shadow: 0.7, glow: 1.1 });
     sparkSpray(ctx, x + 30, y + 10, clock, 34, 100, 3);
   } else {
     // The white-hot fighter escapes up and away.

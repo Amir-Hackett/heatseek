@@ -53,7 +53,7 @@ export function drawPanel(ctx, run, clock) {
   const secs = String(Math.ceil(left)).padStart(2, '0');
   const tx = clockX(run.zone);
   label('TIME', tx);
-  letter(ctx, secs, tx, vy, look.size, look);
+  letter(ctx, secs, tx, vy + 3, look.size, look);
   label(`SECTOR ${run.zone + 1} OF ${ZONES.length}`, W - 20, 'right');
   letter(ctx, ZONES[run.zone].name, W - 20, vy, fresh ? 34 : 31, { fill: fresh && Math.floor(clock * 6) % 2 ? '#ffffff' : accent, align: 'right', wide: 1.05, glow: fresh ? accent : null, glowBlur: 14 });
 
