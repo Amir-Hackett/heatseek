@@ -1,0 +1,287 @@
+// Voxels: every ship a model of cubes, seen by one camera. Pure (no DOM): the models, the projection, and the hit
+// cells of exactly what the renderer draws, so a gap in the drawn hull is a gap in the hit test.
+const A = Math.abs;
+const key = (x, y, z) => ((x + 64) * 128 + (y + 64)) * 128 + (z + 64);
+
+/** A model from a function of the cell (x right, y up the screen, z toward the camera) giving a material or ''. */
+export function voxelModel(ext, fn) {
+  const [X, Y, Z] = ext;
+  const cells = [];
+  for (let z = -Z; z <= Z; z++) for (let y = -Y; y <= Y; y++) for (let x = -X; x <= X; x++) {
+    const m = fn(x, y, z);
+    if (m) cells.push([x, y, z, m]);
+  }
+  return modelOf(cells);
+}
+
+export function modelOf(cells) {
+  return { cells, solid: new Set(cells.map(([x, y, z]) => key(x, y, z))) };
+}
+
+export const has = (model, x, y, z) => model.solid.has(key(x, y, z));
+
+/** The camera looks up the playfield from behind and above, tilted by this angle: tops and fronts both show. */
+export const TILT = 0.6;
+const CT = Math.cos(TILT), ST = Math.sin(TILT);
+
+/** The rotation of a pose: roll about the nose axis, then pitch, then yaw about the vertical. */
+export function poseMatrix(p = {}) {
+  const [cy, sy] = [Math.cos(p.yaw ?? 0), Math.sin(p.yaw ?? 0)];
+  const [cp, sp] = [Math.cos(p.pitch ?? 0), Math.sin(p.pitch ?? 0)];
+  const [cr, sr] = [Math.cos(p.roll ?? 0), Math.sin(p.roll ?? 0)];
+  return mul([cy, -sy, 0, sy, cy, 0, 0, 0, 1], mul([1, 0, 0, 0, cp, -sp, 0, sp, cp], [cr, 0, sr, 0, 1, 0, -sr, 0, cr]));
+}
+function mul(a, b) {
+  const o = [];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j];
+  return o;
+}
+export const turn = (m, v) => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
+
+/** Screen px (from the model's origin) and depth of a point, at s px per cube, the camera D cubes away. */
+export function project(p, s, D) {
+  const y = p[1] + ST * D, z = p[2] - CT * D;
+  const zc = y * ST - z * CT, k = (s * D) / zc;
+  return [p[0] * k, -(y * CT + z * ST) * k, zc];
+}
+
+// The six faces of a cube: normal, in-face axes and corners.
+const FACES = [];
+for (const [ax, sg] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]]) {
+  const n = [0, 0, 0];
+  n[ax] = sg;
+  const u = (ax + 1) % 3, v = (ax + 2) % 3;
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
+    const c = [0, 0, 0];
+    c[ax] = sg * 0.5; c[u] = a * 0.5; c[v] = b * 0.5;
+    return c;
+  });
+  FACES.push({ n, u, v, corners });
+}
+// Each edge of a face (corner i to i+1) as a step in the face's plane, for the shade where cubes meet.
+const EDGES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+
+/**
+ * Every face the camera sees, far to near: screen corners, depth, world normal, the cell and material, and which of
+ * its edges meet a cube standing beside it (a dark corner).
+ */
+export function visibleFaces(model, pose, s, D) {
+  const R = poseMatrix(pose);
+  const out = [];
+  const wn = FACES.map((f) => turn(R, f.n));
+  const cam = [0, -ST * D, CT * D];
+  for (const [x, y, z, m] of model.cells) {
+    for (let k = 0; k < 6; k++) {
+      const f = FACES[k], n = wn[k];
+      const nx = x + f.n[0], ny = y + f.n[1], nz = z + f.n[2];
+      if (has(model, nx, ny, nz)) continue;
+      const w = turn(R, [x + f.n[0] * 0.5, y + f.n[1] * 0.5, z + f.n[2] * 0.5]);
+      if (n[0] * (w[0] - cam[0]) + n[1] * (w[1] - cam[1]) + n[2] * (w[2] - cam[2]) > -0.01) continue;
+      const occ = EDGES.map(([a, b]) => {
+        const c = [nx, ny, nz];
+        c[f.u] += a; c[f.v] += b;
+        return has(model, c[0], c[1], c[2]);
+      });
+      const pts = f.corners.map((c) => project(turn(R, [x + c[0], y + c[1], z + c[2]]), s, D));
+      out.push({ pts, depth: project(w, s, D)[2], n, w, cell: [x, y, z], m, occ });
+    }
+  }
+  out.sort((a, b) => b.depth - a.depth);
+  return out;
+}
+
+/** The hit cells of faces as drawn, on a grid of `grid` px, merged into rectangles around the model's origin. */
+export function silhouette(faces, grid) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const f of faces) for (const p of f.pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  const c0 = Math.floor(x0 / grid), r0 = Math.floor(y0 / grid);
+  const cols = Math.ceil(x1 / grid) - c0, rows = Math.ceil(y1 / grid) - r0;
+  const on = new Uint8Array(Math.max(1, cols * rows));
+  for (const f of faces) {
+    const p = f.pts;
+    let fx0 = Infinity, fy0 = Infinity, fx1 = -Infinity, fy1 = -Infinity;
+    for (const q of p) { fx0 = Math.min(fx0, q[0]); fy0 = Math.min(fy0, q[1]); fx1 = Math.max(fx1, q[0]); fy1 = Math.max(fy1, q[1]); }
+    for (let r = Math.floor(fy0 / grid); r < Math.ceil(fy1 / grid); r++) {
+      for (let c = Math.floor(fx0 / grid); c < Math.ceil(fx1 / grid); c++) {
+        if (inQuad(p, (c + 0.5) * grid, (r + 0.5) * grid)) on[(r - r0) * cols + (c - c0)] = 1;
+      }
+    }
+  }
+  return merge(on, cols, rows, c0, r0, grid);
+}
+
+/** Runs of lit cells along each row, a run repeated on the rows below grown into one taller rectangle. */
+export function merge(on, cols, rows, c0, r0, grid) {
+  const rects = [];
+  let open = new Map();
+  for (let r = 0; r <= rows; r++) {
+    const next = new Map();
+    if (r < rows) {
+      for (let c = 0; c < cols; c++) {
+        if (!on[r * cols + c]) continue;
+        let e = c;
+        while (e + 1 < cols && on[r * cols + e + 1]) e++;
+        const k = c * 4096 + e;
+        next.set(k, open.get(k) ?? { c, e, r });
+        c = e;
+      }
+    }
+    for (const [k, o] of open) if (!next.has(k)) rects.push([(o.c + c0) * grid, (o.r + r0) * grid, (o.e + 1 + c0) * grid, (r + r0) * grid]);
+    open = next;
+  }
+  let w = 0, h = 0;
+  for (const q of rects) { w = Math.max(w, A(q[0]), A(q[2])); h = Math.max(h, A(q[1]), A(q[3])); }
+  return { rects, w: 2 * w, h: 2 * h, grid };
+}
+
+function inQuad(p, x, y) {
+  let pos = false, neg = false;
+  for (let i = 0; i < 4; i++) {
+    const a = p[i], b = p[(i + 1) % 4];
+    const cr = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+    if (cr > 1e-9) pos = true; else if (cr < -1e-9) neg = true;
+    if (pos && neg) return false;
+  }
+  return true;
+}
+
+/** A model in pieces: each cube flung out from the middle by `k` (0..1), a seeded few lost. */
+export function blownApart(model, k, seed = 7) {
+  let s = seed;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const out = new Map();
+  for (const [x, y, z, m] of model.cells) {
+    const a = rnd(), b = rnd(), c = rnd();
+    if (c < 0.3 * k) continue;
+    const d = Math.hypot(x, y) || 1, push = k * (2 + 6 * a);
+    const p = [Math.round(x + (x / d) * push + (a - 0.5) * 4 * k), Math.round(y + (y / d) * push + (b - 0.5) * 4 * k), Math.round(z + (c - 0.5) * 6 * k)];
+    out.set(p.join(), [...p, m]);
+  }
+  return modelOf([...out.values()]);
+}
+
+// ---- The cast. The fighter's nose points up the screen (+y); every alien faces down at it (-y). ----
+
+/** The fighter: a gold dart with swept wings, twin engines, a cyan canopy, guns and heat cells on its edges. */
+export const FIGHTER = voxelModel([9, 11, 2], (x, y, z) => {
+  const ax = A(x);
+  if (y === 11) return ax === 0 && z === 0 ? 'h' : '';
+  if (y >= -9 && y <= 10 && z >= 0 && z <= 1 && ax <= (y > 6 ? 0 : y > 2 ? 1 : 2)) return z === 1 && ax === 0 && y < 6 ? 'd' : 'g';
+  if (y >= 1 && y <= 5 && z === 2 && ax <= (y === 5 || y === 1 ? 0 : 1)) return 'c';
+  if (y >= -9 && y <= 0 && z === -1 && ax <= 2) return 'k';
+  if (y >= -10 && y <= -9 && ax === 2 && z === 0) return y === -10 ? 'e' : 'g';
+  const lead = 3 + (2 - y) * 0.95;
+  if (z === 0 && y >= -8 && y <= 2 && ax <= Math.min(9, lead)) return ax >= lead - 1 ? 'h' : (ax + y) % 4 === 0 ? 'd' : 'g';
+  if (ax >= 8 && ax <= 9 && y >= -8 && y <= -5 && z === 1) return 'h';
+  if (ax === 5 && y >= 3 && y <= 4 && z === 0) return y === 4 ? 'y' : 'k';
+  return '';
+});
+/** The fighter's hit core: its fuselage behind the nose (a graze of a wing or the nose tip is forgiven). */
+export const FIGHTER_CORE = modelOf(FIGHTER.cells.filter((c) => A(c[0]) <= 2 && c[1] >= -4 && c[1] <= 4 && c[2] >= 0));
+
+/** Stalker: a pink manta, one burning eye, wings swept down at the tips, a forked tail. */
+export const STALKER = voxelModel([8, 7, 2], (x, y, z) => {
+  const ax = A(x);
+  if (ax <= 1 && y >= -5 && y <= 4 && z >= -1 && z <= (y > 2 ? 0 : 1)) {
+    if (y === -5) return ax === 0 && z === 0 ? 'E' : z === 1 ? '' : 'p';
+    return z === 1 && ax === 0 ? 'q' : 'p';
+  }
+  const span = 2 + (y + 3) * 1.1;
+  if (y >= -3 && y <= 3 && ax <= Math.min(8, span) && z === (ax >= 7 ? -1 : 0)) return ax >= span - 1 ? 'q' : ax % 3 === 2 ? 'r' : 'p';
+  if (y >= 5 && y <= 6 && ax === y - 4 && z === 0) return 'q';
+  return '';
+});
+
+/** Husk: an armoured green pod with ridged plates and a magenta slit across its face round a white eye. */
+export const HUSK = voxelModel([6, 6, 3], (x, y, z) => {
+  const ax = A(x), ay = A(y);
+  const oct = Math.max(ax, ay) + 0.45 * Math.min(ax, ay);
+  if (oct > 6.2 || z < -1 || z > 2 - Math.floor(oct / 2.6)) return '';
+  if (y <= -4 && z >= 0 && z <= 1 && ax <= 3) return ax === 0 && z === 1 ? 'E' : 'p';
+  if (z === 2 - Math.floor(oct / 2.6) && (ax === 0 || ay === 0)) return 'l';
+  return 'G';
+});
+
+/** Lancer: a white spearhead pointed at the fighter, violet fins, a red visor, a cyan thruster. */
+export const LANCER = voxelModel([6, 7, 2], (x, y, z) => {
+  const ax = A(x);
+  const half = y < -2 ? (y + 7) * 0.5 : 2;
+  if (y >= -7 && y <= 5 && ax <= half && z >= -1 && z <= (ax < 1 ? 1 : 0)) return y === -2 && z >= 0 ? 'E' : 'w';
+  if (y >= 0 && y <= 6 && ax >= 3 && ax <= 3 + y * 0.5 && z === 0) return ax >= 2 + y * 0.5 ? 'U' : 'u';
+  if (y >= 6 && y <= 7 && ax === 0 && z >= -1 && z <= 0) return 'c';
+  return '';
+});
+
+/**
+ * The Wraith, its jaw hung open by `open` (0..1): a wide horned shell of dark armour with neon edges and veins, a
+ * scowling head with burning eyes, a furnace throat behind white-gold teeth, and two scythe claws reaching forward.
+ */
+export function wraithModel(open) {
+  // The jaw drops down a row at a time, opening a dark mouth with the furnace burning at its back.
+  const d = Math.round(open * 7), fy = -11, tz = -2 - d;
+  return voxelModel([16, 17, 10], (x, y, z) => {
+    const ax = A(x);
+    // The lower jaw: a slab with white-gold teeth along its lip and two fangs.
+    if (ax <= 5 && y >= fy && y <= -4 && z >= tz - 1 && z <= tz) return 'k';
+    if (ax <= 4 && y === fy && z === tz + 1) return ax % 2 === 0 ? 'T' : '';
+    if (ax === 2 && y === fy && z === tz + 2 && d > 1) return 'T';
+    // The mouth: cheeks closing its sides, the furnace at its back.
+    if (y >= fy && y <= -4 && z > tz && z <= -1 && ax >= 5 && ax <= 6) return 'k';
+    if (y === -4 && z > tz && z <= -1 && ax <= 4) return 'J';
+    // The head: burning eye slits slanting down at the fighter under a scowling brow; upper teeth, two long fangs.
+    if (y >= -11 && y <= -3 && ax <= 6 && z >= 0 && z <= 4 - (ax >= 5 ? 1 : 0)) {
+      if (y === -11) {
+        if (ax >= 2 && ax <= 5 && (z === 2 || (z === 3 && ax >= 4))) return ax === 2 ? 'P' : 'E';
+        if ((z === 3 && ax <= 2 && ax >= 1) || (z === 4 && ax >= 3)) return 'x';
+      }
+      return ax === 0 && z >= 3 ? 'v' : 'k';
+    }
+    if (y === -11 && z === -1 && ax <= 4) return ax % 2 === 1 ? 'T' : '';
+    if (y === -11 && z === -2 && ax === 3 && d > 0) return 'T';
+    // Brow horns: from over the eyes, sweeping back and out.
+    if (y >= -9 && y <= -2 && z === 4 + (y > -5 ? 1 : 0) && A(ax - (5 + (y + 9) * 0.55)) <= 0.6) return y >= -3 ? 'n' : 'k';
+    // The shell: stepped armour widening to the back, neon along its edges, magenta veins across it.
+    if (y >= -4 && y <= 9) {
+      const half = 6 + (y + 4) * 0.36;
+      const plate = 1 + Math.floor((y + 4) / 4) - Math.floor(ax / 5);
+      if (ax <= half && z >= -1 && z <= plate) {
+        if (ax >= half - 1 && z === plate) return 'n';
+        if (z === plate && (ax === Math.round((y + 4) * 0.7) || y === 3 && ax % 3 !== 0 || ax === 0)) return 'v';
+        return 'k';
+      }
+    }
+    // Back horns at the shell's corners, hooked up and out.
+    if (y >= 8 && y <= 13 && A(ax - (8.5 + (y - 8) * 0.4)) <= 1 - (y - 8) * 0.1 && z >= 1 && z <= 2 + (y > 10 && y < 13 ? 1 : 0)) return y >= 11 ? 'n' : 'k';
+    // Scythe claws: out of the shell's front corners, reaching past the head and hooking in at the tips.
+    if (y >= -14 && y <= -3) {
+      const t = (-3 - y) / 11;
+      const cx = 5.5 + Math.sin(t * Math.PI) * 2.5 - (t > 0.7 ? (t - 0.7) * 16 : 0);
+      if (A(ax - cx) <= (t < 0.3 ? 1.3 : 0.8) && z >= 0 && z <= (t < 0.35 ? 1 : 0)) return t > 0.82 ? 'c' : 'k';
+    }
+    return '';
+  });
+}
+
+/** The Wraith's jaw by mood. */
+export const WRAITH_OPEN = { hunt: 0.35, lock: 0.7, strike: 1, hurt: 0.15, feed: 0.9 };
+const wraiths = new Map();
+/** A model by kind (the Wraith's by mood, or by a jaw opening given as a number). */
+export function modelFor(kind, mood = 'hunt') {
+  if (kind !== 'wraith') return kind === 'core' ? FIGHTER_CORE : MODELS[kind];
+  const open = typeof mood === 'number' ? mood : WRAITH_OPEN[mood] ?? 0.35;
+  if (!wraiths.has(open)) wraiths.set(open, wraithModel(open));
+  return wraiths.get(open);
+}
+export const MODELS = { fighter: FIGHTER, stalker: STALKER, husk: HUSK, lancer: LANCER };
+
+/** Px per cube in play, and the camera's distance in cubes. */
+export const SCALE = { fighter: 7, wraith: 14, stalker: 7.3, husk: 9.9, lancer: 9 };
+export const DIST = { fighter: 40, wraith: 60, stalker: 34, husk: 30, lancer: 32 };
+
+/** A tilt step (-3..3) as a pose: divers turn toward where they fly and bank into it, showing a side; the fighter
+ *  banks only; the Wraith, heavy, leans a little and holds its face up to the camera. */
+export function poseFor(kind, step) {
+  if (kind === 'fighter' || kind === 'core') return { roll: step * 0.24 };
+  if (kind === 'wraith') return { yaw: step * 0.06, roll: step * 0.1, pitch: -0.45 };
+  return { yaw: step * 0.2, roll: step * 0.3 };
+}

@@ -3,7 +3,7 @@ import { W, H, SHIP, VENT } from './rules.js';
 import { lockedOn, warpOf } from './horde.js';
 import { strikeLine, arrival } from './wraith.js';
 import { placeMessages, labelSpot } from './heat-score.js';
-import { drawShip, drawAlien, drawWraith, drawBolt, drawHazard, drawHeatCore, drawVent, drawParticles, drawBlasts } from './draw-cast.js';
+import { drawShip, drawAlien, drawWraith, drawBolt, drawHazard, drawHeatCore, drawVent, drawParticles, drawBlasts, LOOK } from './draw-ships.js';
 import { canvas, bloom, letter } from './draw-neon.js';
 
 // Near stars: soft points at two depths, drifting down over the painted sky.
@@ -12,14 +12,14 @@ const STARS = Array.from({ length: 60 }, (_, i) => ({ x: (i * 137.508) % W, y: (
 /** Each sector burns its own colours, top to bottom, with glows to every corner; in play, a sun or planet. */
 export const SKY = [
   { name: 'THE RIM', stops: ['#12042e', '#3a0850', '#8a0f4a', '#d8361e'], glows: [[180, 120, 420, '#6a1aa8'], [820, 560, 380, '#ff6a1a'], [60, 600, 300, '#ff2a6a'], [940, 40, 260, '#2a2aff']],
-    orb: [110, 170, 80, '#ff3a1a', '#d8501a', '#5a0a10'] },
+    orb: [110, 170, 80, '#ff3a1a', '#d8501a', '#5a0a10'], rim: '#ff8a4a' },
   { name: 'NEBULA', stops: ['#06123a', '#2a0a5a', '#7a0a6a', '#ff2a8a'], glows: [[820, 120, 420, '#1a8aa8'], [140, 560, 380, '#ff3ad8'], [900, 600, 300, '#ff6a3a'], [40, 40, 260, '#4a2aff']],
-    orb: [850, 190, 80, '#b02aff', '#a04aa0', '#1a0630'] },
+    orb: [850, 190, 80, '#b02aff', '#a04aa0', '#1a0630'], rim: '#ff5ae0' },
   { name: 'DEEP VOID', stops: ['#020a2a', '#0a1a6a', '#3a0a8a', '#8a1aff'], glows: [[200, 100, 400, '#0a6aff'], [800, 560, 380, '#b02aff'], [60, 600, 300, '#2a8aff'], [940, 40, 260, '#ff2ad8']],
-    orb: [110, 330, 110, '#2a6aff', '#3a7ac0', '#040c3a'] },
+    orb: [110, 330, 110, '#2a6aff', '#3a7ac0', '#040c3a'], rim: '#4ab0ff' },
   // Dark and cold, so that red means only danger: an eclipse.
   { name: 'BLACKOUT', stops: ['#010208', '#03081c', '#060c2a', '#0c0a30'], glows: [[200, 100, 400, '#10205a'], [980, 620, 150, '#ff2a3a'], [60, 600, 340, '#0a3a7a'], [940, 40, 260, '#2a0a5a']],
-    orb: [800, 170, 100, '#3a8aff', '#0a1430', '#000000'] },
+    orb: [800, 170, 100, '#3a8aff', '#0a1430', '#000000'], rim: '#6a9aff' },
 ];
 
 const skies = new Map();
@@ -147,6 +147,7 @@ export function drawRunScene(ctx, run, o = {}) {
   ctx.save();
   if (run.shake > 0) ctx.translate(Math.round(Math.sin(clock * 91) * run.shake * 0.6), Math.round(Math.cos(clock * 77) * run.shake * 0.6));
   drawSpace(ctx, clock, true, run.zone);
+  LOOK.rim = SKY[run.zone].rim;
   const ship = run.ship;
   if (!o.hideShip) speedStreaks(ctx, ship.heat, clock);
   const target = [ship.x, SHIP.y], w = run.wraith;
@@ -201,7 +202,7 @@ export function drawRunScene(ctx, run, o = {}) {
     const near = glow * Math.max(0, 1 - Math.hypot(e.x - ship.x, e.y - SHIP.y) / 380);
     if (near > 0.02) bloom(ctx, e.x, e.y + 30, 60, '#ff7a20', near * 0.7);
   }
-  if (run.wraith && !o.hideShip) drawWraith(ctx, run.wraith, { target, alpha: arrival(run.wraith) });
+  if (run.wraith && !o.hideShip) drawWraith(ctx, run.wraith, { t: clock });
   if (!o.hideShip) drawLock(ctx, run, clock);
   for (const d of run.drops) drawHeatCore(ctx, d, o.hideShip ? 999 : Math.hypot(d.x - ship.x, d.y - SHIP.y), clock);
   if (!o.hideShip) for (const s of run.shots) drawBolt(ctx, s);

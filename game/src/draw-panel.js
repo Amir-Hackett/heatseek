@@ -3,7 +3,7 @@ import { W, H, ZONES, MAX_HEAT, HEARTS, heatMultiplier } from './rules.js';
 import { secondsLeft } from './run.js';
 import { PANEL_H, newsShows, clockLook, clockX } from './heat-score.js';
 import { letter, textWidth, bloom } from './draw-neon.js';
-import { drawArt, playArt } from './draw-cast.js';
+import { drawVox, playArt } from './draw-ships.js';
 import { SKY } from './draw-scene.js';
 
 export const ZONE_NEWS = ['STALKERS SPIT PLASMA', 'HUSKS DRIP ACID', 'LANCERS LUNGE DOWN RED LANES', 'EVERY POINT COUNTS DOUBLE'];
@@ -66,7 +66,7 @@ export function drawPanel(ctx, run, clock) {
   ctx.beginPath(); ctx.roundRect(10, H - 46, vx + vw + 6, 38, 8); ctx.fill();
   ctx.restore();
   for (let i = 0; i < HEARTS; i++) {
-    drawArt(ctx, playArt('fighter', 0), 34 + i * 44, H - 27, { k: 0.3, alpha: i < run.hearts ? 1 : 0.22 });
+    drawVox(ctx, playArt('fighter', 0, 0), 34 + i * 44, H - 27, { k: 0.3, alpha: i < run.hearts ? 1 : 0.22, glow: 0.5 });
   }
   if (vent) letter(ctx, vent, vx, H - 27, 16, { fill: '#7af6ff', wide: 1, alpha: 0.7 });
 
