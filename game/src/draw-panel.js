@@ -1,7 +1,7 @@
 // The instrument panel: score, heat, time, sector across the top; shields bottom left; sector news bottom right.
 import { W, H, ZONES, MAX_HEAT, HEARTS, heatMultiplier } from './rules.js';
 import { secondsLeft } from './run.js';
-import { PANEL_H, newsShows, clockLook } from './heat-score.js';
+import { PANEL_H, newsShows, clockLook, clockX } from './heat-score.js';
 import { letter, textWidth, bloom } from './draw-neon.js';
 import { drawArt, playArt } from './draw-cast.js';
 import { SKY } from './draw-scene.js';
@@ -48,9 +48,8 @@ export function drawPanel(ctx, run, clock) {
   const look = clockLook(left);
   // The sector: "2 OF 4" over its name; a new sector lights up here (and only here) for a moment.
   const fresh = run.zoneT < 2.5 && newsShows(run);
-  // The clock, however swollen, ends well clear of the sector's name.
   const secs = String(Math.ceil(left)).padStart(2, '0');
-  const tx = Math.min(640, W - 44 - textWidth(ZONES[run.zone].name, 24, 0.2, 1.05) - textWidth('00', 39, 0.2, 1.2));
+  const tx = clockX(run.zone);
   label('TIME', tx);
   letter(ctx, secs, tx, vy, look.size, look);
   label(`SECTOR ${run.zone + 1} OF ${ZONES.length}`, W - 20, 'right');

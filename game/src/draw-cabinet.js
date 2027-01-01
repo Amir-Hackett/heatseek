@@ -13,12 +13,9 @@ export const SCENES = {
   // The instant before the bite: the Wraith lunges down-left, jaws closing on the white-hot fighter's tail.
   title: { cam: CAM, head: { pos: [2.75, 0.35, -0.8], yaw: -1.45, pitch: 0.12, roll: 0.05, scale: 1.75, jaw: 0.18, squint: 0.7, fire: 1.3 },
     ship: { yaw: -2.5, pitch: 1.0, roll: 0.5, scale: 1.9, heat: 1 }, held: [0, -0.3, 0.72], tip: [-0.72, -0.03, -0.42] },
-  // Seized: jaws shut on the crumpled fighter, still bright and sparking, the eyes gleeful.
+  // Lost (seized or shot down, the Wraith gets its meal): jaws shut on the fighter snapped in two, burning, eyes gleeful.
   fed: { cam: CAM, head: { pos: [-1.85, 0.55, 0], yaw: 0.75, pitch: 0.15, roll: -0.05, scale: 1.3, jaw: 0.2, squint: -0.3, glee: 1, fire: 1.2, look: [0, 0, 1] },
     ship: { yaw: 1.292, pitch: 1.222, roll: 0.974, scale: 0.95, heat: 0.6, crumple: 1, burn: 0.6 }, held: [0.1, -0.36, 0.82], tip: [0, 0, -0.45] },
-  // Shot down: it grins down at the wreck tumbling away below, snapped in two and burning.
-  gloat: { cam: CAM, head: { pos: [-2.2, 0.75, 0], yaw: 0.5, pitch: 0.45, roll: 0.05, scale: 1.2, jaw: 0.45, squint: 0.2, glee: 1, fire: 1 },
-    ship: { pos: [-0.95, -0.85, 1.0], yaw: 1.071, pitch: 0.875, roll: 0.845, scale: 0.95, heat: 0.6, crumple: 1, burn: 0.5 } },
   // Survived: hurt and furious, it watches the fighter escape up and away.
   sore: { cam: CAM, head: { pos: [-1.85, -0.75, 0], yaw: 0.5, pitch: -0.35, roll: 0.12, scale: 1.2, jaw: 0.65, squint: 1, hurt: 1, fire: 1.1 },
     ship: { pos: [-1.2, 1.2, 0.2], yaw: -2.6, pitch: -0.9, roll: 0.3, scale: 0.75, heat: 1 } },
@@ -86,26 +83,15 @@ function solidOver(ctx, name, clock) {
   const [hx, hy] = S.P('head', [0, 0.4, -0.6]);
   bloom(ctx, hx, hy, 340, name === 'sore' ? '#2a6aff' : '#ff2a5a', 0.5);
   bloom(ctx, hx, hy, 150, name === 'sore' ? '#9ae8ff' : '#ffb0a0', 0.35);
-  const burning = ([x, y], dy) => {
-    bloom(ctx, x, y + dy, 90, '#ff7a10', 0.9);
-    flameTrail(ctx, x, y + dy, x + 10, y + dy - 90, clock, 0, 0.6);
-    sparkSpray(ctx, x, y + dy, clock, 30, 80, 3);
-  };
-  const eyes = (dy) => { for (const sx of [-1, 1]) { const e = S.P('head', [sx * 0.26, 0.15, 0.56]); bloom(ctx, e[0], e[1] + dy, 36, '#ff9a20', 0.55); } };
-  if (name === 'fed') {
-    drawSolid(ctx, S.head);
-    eyes(0);
+  const fed = name === 'fed', dy = fed ? 0 : bob * 0.5;
+  drawSolid(ctx, S.head, 0, dy);
+  for (const sx of [-1, 1]) { const e = S.P('head', [sx * 0.26, 0.15, 0.56]); bloom(ctx, e[0], e[1] + dy, 36, '#ff9a20', 0.55); }
+  if (fed) {
     // The fighter hangs from its teeth, snapped in two, burning at the break.
-    burning(S.P('ship', [0, 0, 0.12]), 0);
-    return true;
-  }
-  drawSolid(ctx, S.head, 0, bob * 0.5);
-  eyes(bob * 0.5);
-  if (name === 'gloat') {
-    // The wreck tumbles away below, snapped in two and burning.
-    bloom(ctx, S.at[0], S.at[1] + bob, 130, '#ff6a10', 0.6);
-    drawSolid(ctx, S.ship, 0, bob);
-    burning(S.P('ship', [0, 0, 0.12]), bob);
+    const [x, y] = S.P('ship', [0, 0, 0.12]);
+    bloom(ctx, x, y, 90, '#ff7a10', 0.9);
+    flameTrail(ctx, x, y, x + 10, y - 90, clock, 0, 0.6);
+    sparkSpray(ctx, x, y, clock, 30, 80, 3);
   } else {
     // The white-hot fighter escapes up and away, its flame pointing back at the Wraith.
     const tail = S.P('ship', [0, 0, -0.62]);
@@ -246,24 +232,12 @@ export function drawGameOver(ctx, run, clock) {
   ctx.restore();
 
   const won = run.reason === 'survived';
-  const bob = Math.sin(clock * 2) * 4;
-  const FX = 250, FY = 250, FS = 1.2;
-  // The solid picture, or (without WebGL) the painted one.
-  const solid = solidOver(ctx, won ? 'sore' : run.cause === 'SEIZED BY THE WRAITH' ? 'fed' : 'gloat', clock);
-  if (!solid && won) {
-    // It lost its prey: furious, it watches the fighter go.
-    bloom(ctx, FX, FY - 20, 300, '#7a20ff', 0.45);
-    drawArt(ctx, closeUp('sore', 'wraith', FS * 0.85, { mood: 'hurt', look: [0.7, 0.7] }), FX - 40, FY - 40);
-    bloom(ctx, FX + 90, 430 + bob, 160, '#ff7a20', 0.6);
-    drawFlames(ctx, FX + 90, 450 + bob, 1.3, 8, clock, 0.25);
-    drawArt(ctx, closeUp('clear', 'fighter', 1.3, { heat: 8 }), FX + 90, 450 + bob, { angle: 0.25 });
-  } else if (!solid) {
-    const seized = run.cause === 'SEIZED BY THE WRAITH';
-    bloom(ctx, FX, FY - 20, 300, '#ff2a6a', 0.4);
-    const wreck = seized ? [FX + 6, FY + 150 + bob] : [FX + 70, FY + 250 + bob];
-    drawArt(ctx, closeUp(seized ? 'fed' : 'gloat', 'wraith', seized ? FS : FS * 0.92, { mood: seized ? 'feed' : 'lock', look: seized ? [0.05, 1] : [0.35, 1], under: [(wreck[0] - FX) / FS, (wreck[1] - FY) / FS] }), FX, seized ? FY : FY - 30);
-    bloom(ctx, wreck[0], wreck[1], 120, '#ff6a10', 0.8);
-    drawArt(ctx, closeUp('wreck', 'fighter', 1.05, { burnt: true }), wreck[0], wreck[1], { angle: 2.6 });
+  // The solid picture, or (without WebGL) the painted face over the fighter, escaping or wrecked.
+  if (!solidOver(ctx, won ? 'sore' : 'fed', clock)) {
+    bloom(ctx, 230, 220, 300, won ? '#7a20ff' : '#ff2a6a', 0.45);
+    drawArt(ctx, closeUp(won ? 'sore' : 'feed', 'wraith', 1.05, { mood: won ? 'hurt' : 'feed', look: [0.4, 1] }), 230, 220);
+    if (won) drawFlames(ctx, 330, 470, 1.2, 8, clock, 0.25);
+    drawArt(ctx, closeUp('hero', 'fighter', 1.6), 330, 470, { angle: won ? 0.25 : 2.6, alpha: won ? 1 : 0.5, k: 0.75 });
   }
 
   const x = 700;

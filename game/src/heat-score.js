@@ -175,6 +175,8 @@ export function placeMessages(run) {
   return out;
 }
 
+/** Where the clock starts: however swollen, it ends clear of the sector's name (right-aligned at W - 20). */
+export const clockX = (zone) => Math.min(640, W - 44 - textWidth(ZONES[zone].name, 24, 0.2, 1.05) - textWidth('00', 39, 0.2, 1.2));
 /** The countdown: in the last 10 s the brightest value, swelling each second (never dim). */
 export function clockLook(left) {
   if (left > 10) return { size: 30, fill: '#ffffff', glow: null, alpha: 1 };

@@ -52,8 +52,6 @@ export const WRAITH_EYE = smooth([[10, -14, 1], [40, -38], [96, -60, 1], [74, -2
 export const WRAITH_BROW = smooth([[2, -28, 1], [52, -60], [104, -80, 1], [108, -62], [56, -46], [12, -18, 1]], 2);
 /** Where each pupil rests (right eye), and how far it may travel toward its prey. */
 export const WRAITH_PUPIL = { x: 50, y: -32, reach: 14 };
-/** The raised plate on each cheek. */
-export const WRAITH_CHEEK = smooth([[64, -12, 1], [118, -18, 1], [100, 10], [72, 24, 1]], 2);
 /** What is hit: the solid head's silhouette in play (right half, crest to chin), traced from its render, by mood. */
 const WR_TOP = [[0, -116], [2, -110], [9, -65], [40, -50], [45, -50], [51, -53], [93, -98], [104, -104], [108, -99], [108, -87],
   [66, -26], [74, -20], [77, -11], [66, 4], [75, 28], [73, 52], [62, 66], [40, 69]];
@@ -106,7 +104,6 @@ export const TILT = { alien: 0.2, wraith: 0.05, fighter: 0.06 };
 /** The outlines that make up a ship's silhouette, in units (the fighter's hit silhouette is its core only). */
 export function outlinesOf(kind, mood = 'hunt') {
   if (kind === 'fighter') return [FIGHTER_CORE];
-  if (kind === 'fighter-whole') return [FIGHTER_HULL];
   if (kind === 'wraith') return [mirror([...WR_TOP, ...(WR_JAW[mood] ?? WR_JAW.hunt)])];
   const a = ALIENS[kind];
   return kind === 'lancer' ? [a.fins, a.hull] : [a.hull];

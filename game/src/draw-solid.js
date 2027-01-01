@@ -1,5 +1,5 @@
-// Solid models: the Wraith's head and the fighter as distance fields, ray-marched in WebGL and baked once. Near-black
-// armour, a cold key light, a teal rim, the throat's furnace; gunsight pupils. Without WebGL: null (painted art).
+// Solid models: the Wraith's head and the fighter as distance fields, ray-marched in WebGL and baked once. A teal
+// hide lit by the fighter's engines, burning gills and eyes, the throat's furnace. Without WebGL: null (painted art).
 
 const FRAG = `
 precision highp float;
