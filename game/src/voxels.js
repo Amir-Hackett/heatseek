@@ -222,7 +222,11 @@ export function wraithModel(open) {
   return voxelModel([16, 21, 10], (x, y, z) => {
     const ax = A(x);
     // The lower jaw: a slab, its floor lit by the furnace at the back, white-gold teeth along its lip and both sides.
-    if (ax <= 5 && y >= fy && y <= -4 && z >= tz - 1 && z <= tz) return z === tz && y > fy && ax <= 3 && y >= -7 ? 'R' : 'k';
+    if (ax <= 5 && y >= fy && y <= -4 && z >= tz - 1 && z <= tz) {
+      if (z < tz || y === fy || ax > 3) return 'k';
+      const t = (y - fy) / (-4 - fy) - ax * 0.06;
+      return t > 0.7 ? 'W' : t > 0.45 ? 'J' : t > 0.2 ? 'R' : 'k';
+    }
     if (ax <= 4 && ax % 2 === 0 && y === fy && (z === tz + 1 || (z === tz + 2 && d > 1))) return 'T';
     if (ax === 4 && z === tz + 1 && y > fy && y < -5 && (y - fy) % 2 === 0) return 'T';
     // The mouth: cheeks closing its sides, the furnace at its back.

@@ -11,7 +11,7 @@ import { FIGHTER, project, poseMatrix, turn } from './voxels.js';
 export const SCENES = {
   // The instant before the bite: jaws wide over the gold fighter tearing away, stalkers closing from the side.
   title: {
-    wraith: { s: 14, at: [708, 213], pose: { pitch: -0.5, yaw: 0.3, roll: 0.1 }, D: 60, jaw: 0.75 },
+    wraith: { s: 13.5, at: [735, 178], pose: { pitch: -0.3, yaw: 0.3, roll: 0.12 }, D: 60, jaw: 0.85 },
     fighter: { s: 12, at: [330, 455], pose: { yaw: 2.3, roll: -0.7, pitch: 0.35 }, D: 50, heat: 3 },
     stalkers: [{ s: 6.5, at: [90, 330], pose: { yaw: -0.9, roll: 0.4 } }, { s: 5.6, at: [150, 420], pose: { yaw: -0.7, roll: 0.3 } }],
   },
@@ -150,9 +150,9 @@ export function logo(ctx, x, y, size) {
 /** Title: the bite, the logo, the run's length, one button, the rule. */
 export function drawTitle(ctx, demo, clock) {
   titlePicture(ctx, clock);
-  logo(ctx, 30, 70, 74);
-  letter(ctx, '60 SECONDS', 34, 142, 18, { fill: '#ffe41a', wide: 1.3, ow: 4, glow: '#0a0018', glowBlur: 12 });
-  button(ctx, 'PRESS ← → TO FLY', 30, 204, clock, 'left', 20);
+  logo(ctx, 30, 60, 60);
+  letter(ctx, '60 SECONDS', 34, 120, 18, { fill: '#ffe41a', wide: 1.3, ow: 4, glow: '#0a0018', glowBlur: 12 });
+  button(ctx, 'PRESS ← → TO FLY', 30, 180, clock, 'left', 20);
   ruleLines(ctx, 932, 530, 24, 'right');
 }
 
