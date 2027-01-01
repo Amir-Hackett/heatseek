@@ -189,7 +189,7 @@ function solidArt(kind, look) {
   const cam = { pos: [cx, cy, 25], tgt: [cx, cy, 0], fov: 2 * Math.atan((B[3] - B[1]) / F.S / 50) };
   const m = WRAITH_MOODS[look];
   const sc = kind === 'fighter' ? { cam, rimK: 1, ship: { pos: [0, F.y, 0], pitch: 0.2 - Math.PI / 2, roll: Math.PI, scale: 1, heat: look / 8, burn: 0 } }
-    : { cam, rimK: F.rim, head: { pos: [0, F.y, 0], pitch: F.pitch, scale: 1, jaw: m.open * F.jaw, squint: m.squint / 8, glee: look === 'feed' ? 1 : 0, hurt: look === 'hurt' ? 1 : 0, look: [0, -0.6, 1], neck: 0 } };
+    : { cam, rimK: F.rim, key: [0, -0.6, 0.8], head: { pos: [0, F.y, 0], pitch: F.pitch, scale: 1, jaw: m.open * F.jaw, squint: m.squint / 8, glee: look === 'feed' ? 1 : 0, hurt: look === 'hurt' ? 1 : 0, look: [0, -0.6, 1], neck: 0 } };
   const c = renderSolid(sc, (B[2] - B[0]) * s * RES, (B[3] - B[1]) * s * RES);
   return c && { c, ox: -B[0] * s, oy: -B[1] * s, w: c.width / RES, h: c.height / RES, solid: true };
 }
@@ -217,8 +217,7 @@ export function playArt(kind, look) {
 /** A close-up: a ship painted at its own scale, with options (the title's and the game over's). */
 export function closeUp(key, kind, s, o = {}) {
   if (kind === 'wraith') return artOf(`cw${key}`, s, BOX.wraith, (g) => paintWraith(g, o.mood ?? 'strike', o));
-  if (kind === 'fighter') return artOf(`cf${key}`, s, BOX.fighter, (g) => paintFighter(g, o.heat ?? 8));
-  return artOf(`c${kind}${key}`, s, BOX[kind], (g) => paintAlien(g, kind, !!o.locked));
+  return artOf(`cf${key}`, s, BOX.fighter, (g) => paintFighter(g, o.heat ?? 8));
 }
 
 /** Draw an art at (x, y), turned by `angle`, at `k` times its size. */

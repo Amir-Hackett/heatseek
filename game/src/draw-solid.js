@@ -1,9 +1,9 @@
-// Solid models: the Wraith's head and the fighter as distance fields, ray-marched in WebGL and baked once. A teal
-// hide lit by the fighter's engines, burning gills and eyes, the throat's furnace. Without WebGL: null (painted art).
+// Solid models: the Wraith's head and the fighter as distance fields, ray-marched in WebGL and baked once: a teal
+// hide, a furnace throat, a fighter that glows. Without WebGL: null (painted art).
 
 const FRAG = `
 precision highp float;
-uniform vec2 uRes, uFull, uOff;
+uniform vec2 uFull, uOff;
 uniform vec3 uCamPos, uCamTgt; uniform float uFov;
 uniform mat3 uHeadRot; uniform vec3 uHeadPos; uniform float uHeadScale, uHeadOn;
 uniform float uJaw, uSquint, uFire, uGlee, uHurt, uNeck; uniform vec3 uLook;
@@ -75,7 +75,7 @@ vec2 headMap(vec3 p) {
   float eye = sdE(ef + vec3(0.0, 0.0, 0.04), vec3(0.18, 0.08, 0.075));
   if (uGlee > 0.0) eye = max(eye, -sdE(ef - vec3(0.0, -0.1, 0.0), vec3(0.25, 0.1 * uGlee, 0.3)));
   if (eye < r.x) r = vec2(eye, 3.0);
-  float throat = sdE(p - vec3(0.0, -0.3, -0.05), vec3(0.19, 0.08 + 0.1 * uJaw, 0.16));
+  float throat = sdE(p - vec3(0.0, -0.32, 0.02), vec3(0.23, 0.08 + 0.17 * uJaw, 0.2));
   if (throat < r.x) r = vec2(throat, 2.0);
   // Upper teeth rooted in a red gum line; the second is a long fang.
   float gum = max(abs(sdE(p - vec3(0.0, -0.19, 0.44), vec3(0.23, 0.07, 0.56))) - 0.03, p.y + 0.15);
@@ -198,7 +198,7 @@ vec3 shade(vec3 p, vec3 n, vec3 v, float m) {
     // Hide: a deep teal middle tone, horn rougher and darker; gills on the cheeks and the neck plates' edges burn
     // with the heat it has eaten.
     vec3 ph = tr(uHeadRot) * (p - uHeadPos) / uHeadScale;
-    vec3 alb = (m > 3.5) ? vec3(0.09, 0.07, 0.08) : vec3(0.05, 0.16, 0.2);
+    vec3 alb = (m > 3.5) ? vec3(0.09, 0.07, 0.08) : vec3(0.06, 0.22, 0.27);
     float sp = pow(max(dot(n, H), 0.0), m > 3.5 ? 12.0 : 50.0) * dif;
     col = alb * (keyC * dif * 1.6 + vec3(0.1, 0.16, 0.24)) * ao + vec3(0.4, 0.9, 1.0) * sp * (m > 3.5 ? 0.15 : 0.9) + fire * 0.45;
     col += uRim * rim * ao;
@@ -216,8 +216,9 @@ vec3 shade(vec3 p, vec3 n, vec3 v, float m) {
     float sp = pow(max(dot(n, H), 0.0), 70.0) * dif;
     col = alb * (keyC * dif * 0.9 + vec3(0.22, 0.22, 0.26)) * ao + alb * fire * 2.0 + sp * 1.5 + uRim * rim * 0.5;
   } else if (m < 2.5) {
-    float glow = exp(-length(p - fp) / uHeadScale * 7.0);
-    col = vec3(0.5, 0.03, 0.06) * (keyC * dif * 0.5 + 0.12) * ao + vec3(0.9, 0.08, 0.05) * fire * ao + pow(max(dot(n, H), 0.0), 40.0) * dif * 0.8 + hotColour(glow * glow) * glow * glow * uFire * 3.2;
+    // Gum and throat: dark red at the lips, a furnace of orange to white-gold at the back.
+    float glow = exp(-length(p - fp) / uHeadScale * 5.0);
+    col = vec3(0.5, 0.03, 0.06) * (keyC * dif * 0.4 + 0.1) * ao + vec3(0.9, 0.08, 0.05) * fire * ao * 0.6 + pow(max(dot(n, H), 0.0), 40.0) * dif * 0.3 + mix(mix(vec3(0.4, 0.02, 0.02), vec3(1.0, 0.3, 0.03), smoothstep(0.25, 0.6, glow)), vec3(1.0, 0.88, 0.55), smoothstep(0.62, 0.9, glow)) * (0.2 + 2.6 * glow) * uFire * 0.6;
   } else if (m < 3.5) {
     // Burning eyes, white-hot at the centre, each with a black slit aimed along uLook.
     vec3 ph = tr(uHeadRot) * (p - uHeadPos) / uHeadScale;
@@ -230,17 +231,16 @@ vec3 shade(vec3 p, vec3 n, vec3 v, float m) {
     col = iris * 2.2 * (0.45 + 0.55 * edge);
     col = mix(col, vec3(0.02, 0.0, 0.0), smoothstep(0.004, 0.0, abs(d.x) - 0.012 * (1.0 - smoothstep(0.0, 0.07, abs(d.y)))) * step(abs(d.y), 0.07));
   } else if (m < 5.5) {
-    // The fighter's hull: saturated orange, dark panel lines, a white stripe; white-hot at the trailing edges and
-    // engines as it heats (snapped: scorched).
+    // The fighter's hull gives off light: white-hot down the spine, orange toward the edges, neon lines along the
+    // wing edges and panels (snapped: dimmer, the break burning).
     vec3 ps = tr(uShipRot) * (p - uShipPos) / uShipScale, qs = vec3(abs(ps.x), ps.y, ps.z);
-    float tq = clamp((qs.x - 0.1) / 0.72, 0.0, 1.0);
-    float line = max(smoothstep(0.012, 0.0, abs(fract(ps.z * 3.3) - 0.5) / 3.3 - 0.0) * step(0.16, qs.x), smoothstep(0.008, 0.0, abs(qs.x - 0.3)) + smoothstep(0.008, 0.0, abs(qs.x - 0.62)));
-    float stripe = max(step(qs.x, 0.025) * step(0.0, ps.y), step(abs(qs.x - 0.47), 0.03)) * step(-0.45, ps.z);
-    vec3 alb = mix(vec3(1.0, 0.33, 0.04), vec3(0.95), stripe) * (1.0 - 0.75 * min(line, 1.0));
-    alb = mix(alb, vec3(0.08, 0.05, 0.05), 0.6 * uCrumple);
-    float sp = pow(max(dot(n, H), 0.0), 24.0) * dif;
+    float tq = clamp((qs.x - 0.1) / 0.72, 0.0, 1.0), wing = step(0.14, qs.x);
+    float edge = min(min(abs((qs.z - mix(0.3, -0.36, tq)) * 0.74), abs(qs.z - mix(-0.52, -0.5, tq))), abs(qs.x - 0.82));
+    float neon = wing * (smoothstep(0.03, 0.012, edge) + smoothstep(0.014, 0.004, abs(qs.x - 0.46))) * (1.0 - 0.6 * uCrumple);
+    vec3 alb = mix(vec3(1.0, 0.3, 0.02), vec3(1.0, 0.92, 0.7), smoothstep(0.2, 0.02, qs.x));
+    float sp = pow(max(dot(n, H), 0.0), 60.0) * dif * 0.4;
     float hot = max(smoothstep(0.05, 0.0, ps.z - mix(-0.52, -0.5, tq)) * step(0.12, qs.x) * step(abs(ps.y), 0.06), smoothstep(-0.64, -0.7, ps.z) * step(length(qs.xy - vec2(0.15, -0.01)), 0.1));
-    col = alb * (vec3(1.0, 0.92, 0.85) * (dif * 1.4 + pow(max(dot(n, v), 0.0), 3.0) * 0.35) + 0.06) * ao + sp + alb * fire * 1.5 + hotColour(hot) * hot * (0.4 + 2.0 * uHeat);
+    col = alb * (1.0 - 0.4 * uCrumple + 0.4 * dif) * (0.5 + 0.5 * ao) + sp + hotColour(hot) * hot * (0.4 + 2.0 * uHeat) + vec3(0.35, 1.0, 1.0) * 1.8 * neon + hotColour(0.8) * 1.4 * smoothstep(0.13, 0.0, qs.x) * step(qs.y, 0.2) * (1.0 - 0.6 * uCrumple);
     col += uRim * rim * 0.7;
   } else if (m < 6.5) {
     float sp = pow(max(dot(n, H), 0.0), 80.0);
@@ -350,7 +350,6 @@ export function renderSolid(s, fw, fh, box = [0, 0, fw, fh]) {
   glCanvas.width = w; glCanvas.height = h;
   gl.viewport(0, 0, w, h);
   const u = (n) => gl.getUniformLocation(prog, n);
-  gl.uniform2f(u('uRes'), w, h);
   gl.uniform2f(u('uFull'), fw, fh);
   gl.uniform2f(u('uOff'), bx, fh - by - h);
   gl.uniform3fv(u('uCamPos'), s.cam.pos); gl.uniform3fv(u('uCamTgt'), s.cam.tgt); gl.uniform1f(u('uFov'), s.cam.fov);
