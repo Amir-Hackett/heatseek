@@ -222,12 +222,15 @@ export function wraithModel(open) {
   return voxelModel([16, 17, 10], (x, y, z) => {
     const ax = A(x);
     // The lower jaw: a slab with white-gold teeth along its lip and two fangs.
-    if (ax <= 5 && y >= fy && y <= -4 && z >= tz - 1 && z <= tz) return 'k';
+    if (ax <= 5 && y >= fy && y <= -4 && z >= tz - 1 && z <= tz) return z === tz && y > fy && ax <= 4 ? 'R' : 'k';
     if (ax <= 4 && y === fy && z === tz + 1) return ax % 2 === 0 ? 'T' : '';
     if (ax === 2 && y === fy && z === tz + 2 && d > 1) return 'T';
     // The mouth: cheeks closing its sides, the furnace at its back.
     if (y >= fy && y <= -4 && z > tz && z <= -1 && ax >= 5 && ax <= 6) return 'k';
-    if (y === -4 && z > tz && z <= -1 && ax <= 4) return 'J';
+    if (y === -4 && z > tz && z <= -1 && ax <= 4) {
+      const m = (tz - 1) / 2, r = ax / 4 + A(z - m) / (1 - m);
+      return r < 0.55 ? 'W' : r < 1.05 ? 'J' : 'R';
+    }
     // The head: burning eye slits slanting down at the fighter under a scowling brow; upper teeth, two long fangs.
     if (y >= -11 && y <= -3 && ax <= 6 && z >= 0 && z <= 4 - (ax >= 5 ? 1 : 0)) {
       if (y === -11) {
@@ -237,7 +240,7 @@ export function wraithModel(open) {
       return ax === 0 && z >= 3 ? 'v' : 'k';
     }
     if (y === -11 && z === -1 && ax <= 4) return ax % 2 === 1 ? 'T' : '';
-    if (y === -11 && z === -2 && ax === 3 && d > 0) return 'T';
+    if (y === -11 && (z === -2 && d > 0 || z === -3 && d > 3) && ax === 3) return 'T';
     // Brow horns: from over the eyes, sweeping back and out.
     if (y >= -9 && y <= -2 && z === 4 + (y > -5 ? 1 : 0) && A(ax - (5 + (y + 9) * 0.55)) <= 0.6) return y >= -3 ? 'n' : 'k';
     // The shell: stepped armour widening to the back, neon along its edges, magenta veins across it.

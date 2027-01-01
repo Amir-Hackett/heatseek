@@ -33,7 +33,7 @@ const alienPal = (kind, locked) => (locked ? { ...ALIEN_PAL[kind], E: M('#ffffff
 /** The Wraith: a dark body with cyan neon edges and magenta veins, white-gold teeth, a furnace that lights its face. */
 const WRAITH_PAL = {
   k: M('#221a48', 0, { s: 0.25 }), x: M('#0c0818'), n: M('#22f2ff', 0.9, { spill: 0.08 }), v: M('#ff2bd6', 0.8, { spill: 0.1 }),
-  T: M('#fff4c8', 0.75, { spill: 0.15 }), J: M('#ffa020', 1, { spill: 0.9 }), E: M('#ffff90', 1, { spill: 0.25 }), P: M('#ffffff', 1, { spill: 0.2 }), c: M('#ff3ad0', 0.9, { spill: 0.1 }),
+  T: M('#fff4c8', 0.75, { spill: 0.15 }), J: M('#ff9a18', 1, { spill: 0.6 }), W: M('#fff6c8', 1, { spill: 0.9 }), R: M('#ff3a12', 0.85, { spill: 0.3 }), E: M('#ffff90', 1, { spill: 0.25 }), P: M('#ffffff', 1, { spill: 0.2 }), c: M('#ff3ad0', 0.9, { spill: 0.1 }),
   edge: '#8a4aff',
 };
 /** The heat cores' own colour: neither the hot fighter's gold nor the score's white. */
