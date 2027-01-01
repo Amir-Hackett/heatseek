@@ -5,18 +5,18 @@ import { letter, textWidth, fitSize, bloom } from './draw-neon.js';
 import { closeUp, drawVox, drawFlames, blownApart } from './draw-ships.js';
 import { num } from './draw-panel.js';
 import { drawSpace, SKY } from './draw-scene.js';
-import { FIGHTER, project, poseMatrix, turn } from './voxels.js';
+import { FIGHTER, project, poseMatrix, turn, wraithSpots } from './voxels.js';
 
 // ---- The cube scenes: each ship's size (px per cube), place, pose and camera distance ----
 export const SCENES = {
   // The instant before the bite: jaws wide over the gold fighter tearing away, stalkers closing from the side.
   title: {
-    wraith: { s: 15, at: [715, 165], pose: { pitch: -0.35, yaw: 0.1, roll: 0.06 }, D: 60, jaw: 0.5 },
+    wraith: { s: 16, at: [890, 180], pose: { roll: -1.57, yaw: -1.45 }, D: 84, jaw: 0.6 },
     fighter: { s: 11.5, at: [515, 408], pose: { yaw: 2.3, roll: -0.7, pitch: 0.35 }, D: 50, heat: 6 },
     stalkers: [{ s: 7, at: [95, 435], pose: { yaw: -0.9, roll: 0.4 } }, { s: 6, at: [225, 520], pose: { yaw: -0.7, roll: 0.3 } }],
   },
   // Lost: the jaws on the fighter, breaking it into its cubes.
-  fed: { wraith: { s: 11, at: [235, 175], pose: { pitch: -0.35, yaw: 0.1, roll: 0.06 }, D: 60, jaw: 0.5 }, fighter: { s: 8.5, in: [1, -13, -5], pose: { yaw: -0.45, roll: 0.25 }, D: 50, heat: 6 } },
+  fed: { wraith: { s: 12.5, at: [110, 265], pose: { roll: 1.57, yaw: 1.45 }, D: 84, jaw: 0.8 }, fighter: { s: 7, in: [0, -6.5, -1], pose: { yaw: -2.3, roll: 0.7, pitch: 0.35 }, D: 50, heat: 6 } },
   // Survived: hurt and furious, it watches the fighter escape up and away.
   sore: { wraith: { s: 12, at: [236, 220], pose: { pitch: -0.6, yaw: -0.35 }, D: 60, jaw: 0.2 }, fighter: { s: 9, at: [330, 480], pose: { yaw: -0.5, roll: 0.6, pitch: -0.3 }, D: 50, heat: 2 } },
 };
@@ -24,12 +24,18 @@ export const SCENES = {
 function part(name, kind, p, extra = {}) {
   return closeUp(`${name}${kind}${extra.k ?? ''}`, kind, p.s, { pose: p.pose, D: p.D, jaw: p.jaw, heat: p.heat, ...extra });
 }
-/** The middle of the Wraith's eye on a side (-1 or 1), in its cube units. */
-const EYE = (side) => [side * 3.5, -9.5, 3.5];
-/** The screen px of a point of a scene's Wraith (in its cube units). */
+/** The middle of a scene's Wraith's eye on a side (-1 or 1), its throat and its bite, in its cube units. */
+const EYE = (w, side) => wraithSpots(w.jaw).eye(side);
+const THROAT = (w) => wraithSpots(w.jaw).throat;
+/** The screen px of a point of a scene's Wraith (in its cube units), and its depth. */
 function onWraith(p, v) {
   const q = project(turn(poseMatrix(p.pose), v), p.s, p.D);
-  return [p.at[0] + q[0], p.at[1] + q[1]];
+  return [p.at[0] + q[0], p.at[1] + q[1], q[2]];
+}
+/** Its eyes burning: the near one, or both when it faces us. */
+function eyeGlow(ctx, w, r, a) {
+  const [l, rt] = [-1, 1].map((side) => onWraith(w, EYE(w, side)));
+  for (const e of [l, rt]) if (e[2] <= Math.min(l[2], rt[2]) + 3) bloom(ctx, e[0], e[1], r, '#ffb020', a);
 }
 
 /** Sparks and embers spraying from a point, moving with the clock. */
@@ -52,13 +58,13 @@ function overPicture(ctx, name, clock) {
   const bob = Math.sin(clock * 2) * 3;
   bloom(ctx, w.at[0], w.at[1], 320, name === 'sore' ? '#2a6aff' : '#ff2a5a', 0.18);
   drawVox(ctx, part(name, 'wraith', w), w.at[0], w.at[1], { rim: '#ff5ae0', glow: 0.9 + 0.2 * Math.sin(clock * 7) });
-  for (const side of [-1, 1]) { const [ex, ey] = onWraith(w, EYE(side)); bloom(ctx, ex, ey, 30, '#ffb020', 0.5); }
+  eyeGlow(ctx, w, 30, 0.5);
   if (name === 'fed') {
-    // Caught between the fangs: the fighter's nose and one wing still whole, the rest breaking away in its cubes,
+    // Caught between the jaws: the fighter's nose and one wing still whole, the rest breaking away in its cubes,
     // sparks and fire pouring from the break.
-    const [x, y] = onWraith(w, f.in);
+    const b = wraithSpots(w.jaw).bite, [x, y] = onWraith(w, b.map((v, i) => v + f.in[i]));
     bloom(ctx, x, y, 120, '#ff7a10', 0.5);
-    drawVox(ctx, part(name, 'fighter', f, { model: blownApart(FIGHTER, 1, 7, (cx, cy) => cx <= 0 || cy >= 3), k: 'b' }), x, y, { rim: '#ffe0a0', shadow: 0.7, glow: 1.1 });
+    drawVox(ctx, part(name, 'fighter', f, { model: blownApart(FIGHTER, 0.8, 7, (cx, cy) => cx <= 1 || cy >= -3), k: 'b' }), x, y, { rim: '#ffe0a0', shadow: 0.7, glow: 1.1 });
     sparkSpray(ctx, x + 30, y + 10, clock, 34, 100, 3);
   } else {
     // The white-hot fighter escapes up and away.
@@ -94,7 +100,7 @@ function titlePicture(ctx, clock) {
   const S = SCENES.title, w = S.wraith, f = S.fighter;
   drawSpace(ctx, clock, true, 1);
   // Deep space, and one light in it: the furnace's heat pouring out of the throat, past the fighter.
-  const [bx, by] = onWraith(w, [0, -6, -7]), aim = Math.atan2(f.at[1] - by, f.at[0] - bx);
+  const [bx, by] = onWraith(w, THROAT(w)), aim = Math.atan2(f.at[1] - by, f.at[0] - bx);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const g = ctx.createRadialGradient(bx, by, 0, bx, by, 560);
@@ -107,11 +113,14 @@ function titlePicture(ctx, clock) {
   bloom(ctx, bx, by, 190, '#ff8a20', 0.8);
   ctx.restore();
   for (const st of S.stalkers) drawVox(ctx, closeUp(`ts${st.s}`, 'stalker', st.s, { pose: st.pose, D: 34, locked: true }), st.at[0], st.at[1], { rim: '#ff5ae0', shadow: 0.5 });
+  // A violet light behind the head, so its dark shape stands against the black.
+  const [hx, hy] = onWraith(w, EYE(w, 0));
+  bloom(ctx, hx + 40, hy - 10, 330, '#8a2aff', 0.55);
   drawVox(ctx, part('title', 'wraith', w), w.at[0], w.at[1], { rim: '#ff5ae0', glow: 1 + 0.25 * Math.sin(clock * 7) });
   // Its eyes, burning: seen in one beat.
-  for (const side of [-1, 1]) { const [ex, ey] = onWraith(w, EYE(side)); bloom(ctx, ex, ey, 40, '#ffb020', 0.6); }
+  eyeGlow(ctx, w, 40, 0.6);
   // The fighter tears away under the teeth, its exhaust pouring back into the furnace.
-  const [tx, ty] = onWraith(w, [0, -6, -7]);
+  const [tx, ty] = onWraith(w, THROAT(w));
   flameTrail(ctx, f.at[0] + 40, f.at[1] - 30, tx, ty, clock, 20);
   bloom(ctx, f.at[0], f.at[1], 230, '#ffb030', 0.75);
   drawVox(ctx, part('title', 'fighter', f), f.at[0], f.at[1], { rim: '#fff0c0', shadow: 0.6, glow: 1.2 });

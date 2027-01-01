@@ -132,20 +132,24 @@ export function placeMessages(run) {
     const lane = { x0: run.ship.x - 70, y0: PANEL_H, x1: run.ship.x + 70, y1: H };
     const full = sizes;
     let wide, tall, best = null, ax, ay;
-    for (const k of [1, 0.85, 0.72, 0.62]) {
-      sizes = full.map((z) => Math.max(MIN_TEXT, z * k));
-      wide = widest(sizes);
-      tall = sizes.reduce((s, z) => s + z * 1.6, 0);
-      // Beside the fighter, where the eye already is.
-      ax = run.ship.x < W / 2 ? run.ship.x + 84 : run.ship.x - 84 - wide;
-      ay = SHIP.y - 110 - tall;
-      for (let y = PANEL_H + 6; y <= H - 56 - tall; y += 12) {
-        for (let x = 8; x <= W - 8 - wide; x += 16) {
-          const d = Math.hypot(x - ax, (y - ay) * 1.5);
-          if (best && d >= best.d) continue;
-          const b = { x0: x, y0: y, x1: x + wide, y1: y + tall };
-          if (!overlaps(b, lane) && !busy.some((q) => overlaps(b, q))) best = { x, y, d };
+    // Clear of everything if it can be; else over aliens, never over the Wraith or the fighter's lane.
+    for (const blocks of [busy, f ? [f] : []]) {
+      for (const k of [1, 0.85, 0.72, 0.62]) {
+        sizes = full.map((z) => Math.max(MIN_TEXT, z * k));
+        wide = widest(sizes);
+        tall = sizes.reduce((s, z) => s + z * 1.6, 0);
+        // Beside the fighter, where the eye already is.
+        ax = run.ship.x < W / 2 ? run.ship.x + 84 : run.ship.x - 84 - wide;
+        ay = SHIP.y - 110 - tall;
+        for (let y = PANEL_H + 6; y <= H - 56 - tall; y += 12) {
+          for (let x = 8; x <= W - 8 - wide; x += 16) {
+            const d = Math.hypot(x - ax, (y - ay) * 1.5);
+            if (best && d >= best.d) continue;
+            const b = { x0: x, y0: y, x1: x + wide, y1: y + tall };
+            if (!overlaps(b, lane) && !blocks.some((q) => overlaps(b, q))) best = { x, y, d };
+          }
         }
+        if (best) break;
       }
       if (best) break;
     }

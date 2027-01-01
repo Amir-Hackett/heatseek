@@ -126,7 +126,7 @@ function spread(run, dt) {
   }
 }
 /** The room each alien keeps round it, px (centre to centre). */
-const SPREAD = { x: 120, y: 92 };
+const SPREAD = { x: 120, y: 100 };
 
 /** The hunters lock on: divers, and the whole horde once the fighter runs at x6 or hotter. Their eyes go white. */
 export function lockedOn(run, e) {

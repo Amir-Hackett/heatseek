@@ -215,69 +215,90 @@ export const LANCER = voxelModel([6, 7, 2], (x, y, z) => {
 });
 
 /**
- * The Wraith, its jaw hung open by `open` (0..1): a wide horned shell of dark armour with neon edges and veins, a
- * scowling head with burning eyes, a furnace throat behind white-gold teeth, and two scythe claws reaching forward.
+ * The Wraith, a dragon's head in cubes, its jaws hung open by `open` (0..1): dark armour with neon edges and veins, a
+ * long snout, a heavy brow over each slanted burning eye, horns sweeping back, a furnace throat behind white-gold
+ * teeth, and a neck of segments.
  */
 export function wraithModel(open) {
-  // The jaw drops down a row at a time, opening a dark mouth with the furnace burning at its back.
-  // It drops mostly down (a tall gaping grin seen from the front), a little forward.
-  const d = Math.round(open * 7), fy = -11 - Math.floor(d * 1.2), tz = -2 - 2 * d;
-  return voxelModel([16, 21, 18], (x, y, z) => {
-    const ax = A(x);
-    // The lower jaw: a slab across the whole mouth, tapering a little to its chin, its floor lit by the furnace;
-    // a row of separate white-gold teeth along its lip, set between the upper ones.
-    const jh = Math.round(6 - 1.5 * (-4 - y) / Math.max(1, -4 - fy));
-    if (ax <= jh && y >= fy && y <= -4 && z >= tz - 1 && z <= tz) {
-      if (z < tz || y === fy || ax > jh - 1) return 'k';
-      return y === -4 ? 'R' : 'k';
-    }
-    if (ax <= jh - 1 && ax % 2 === 0 && y === fy && (z === tz + 1 || (z === tz + 2 && d > 0))) return 'T';
-    // Cheeks close the mouth's sides; the furnace burns at its back.
-    if (y >= fy && y <= -4 && z > tz && z <= 0 && ax >= jh && ax <= jh + 1) return 'k';
-    if (y === -4 && z > tz && z <= 0 && ax <= 5) {
-      const m = (tz + 1) / 2, r = ax / 5 + A(z - m) / (1 - m);
-      return r < 0.35 ? 'W' : r < 0.6 ? 'J' : 'R';
-    }
-    // The face: a tall front under the skull, two big eyes slanting down to the middle in anger, white-hot at their
-    // centres, pressed by a heavy brow of dark cubes that juts out over them.
-    // The face leans back a step a row, so the camera above sees it nearly full on.
-    const yf = -11 + Math.max(0, z - 2);
-    if (y >= yf && y <= -3 && ax <= 6 && z >= 1 && z <= 6 - (ax >= 6 ? 1 : 0)) {
-      if (y === yf) {
-        const lo = z - 2, hi = z - (z >= 4 ? 0 : 1) + (z === 2 ? 1 : 0);
-        if (z >= 2 && z <= 5 && ax >= Math.max(2, lo) && ax <= Math.min(5, hi + 1)) return ax === z ? 'P' : 'E';
-        if (z === 6 || (z >= 4 && ax < lo)) return 'x';
-      }
-      return ax === 0 && z >= 4 ? 'v' : 'k';
-    }
-    // Upper teeth: separate, with the furnace showing between them; two long fangs.
-    if (y === -11 && ax <= 5 && ax % 2 === 1 && (z === 0 || z === -1 || (ax === 3 && z < -1 && z >= -1 - Math.min(3, d)))) return 'T';
-    // Brow horns: from over the eyes, sweeping back and out.
-    if (y >= -9 && y <= -2 && z === 6 + (y > -5 ? 1 : 0) && A(ax - (5 + (y + 9) * 0.55)) <= 0.6) return y >= -3 ? 'n' : 'k';
-    // The shell: stepped armour widening to the back, neon along its edges, magenta veins across it.
-    if (y >= -4 && y <= 9) {
-      const half = 6 + (y + 4) * 0.62;
-      const plate = 1 + Math.floor((y + 4) / 4) - Math.floor(ax / 5);
-      if (ax <= half && z >= -1 && z <= plate) {
-        if (ax >= half - 1 && z === plate) return 'n';
-        if (z === plate && (ax === Math.round((y + 4) * 0.7) || y === 3 && ax % 3 !== 0 || ax === 0)) return 'v';
+  open = Math.round(open * 7) / 7;   // in sevenths, as the play art bakes it, so the drawn jaw is the hit jaw
+  // Built from its side profile: the snout points down the screen (-y) at the fighter and the crown faces the camera
+  // (+z). As it opens its jaws it lunges: the head runs forward on its stretching neck, the lower jaw swings down on
+  // its hinge under the eye, the upper lifts a little.
+  const th = 0.95 * open, c = Math.cos(th), s = Math.sin(th);
+  const lift = 0.1 * open, cl = Math.cos(lift), sl = Math.sin(lift);
+  const off = LUNGE[0] - LUNGE[1] * open;   // where the head sits along y
+  return voxelModel([16, 21, 18], (x, y0, z) => {
+    const ax = A(x), y = y0 - off;
+    // The lower jaw, in its own frame: u along it from the hinge (y -1, z -1), v up from its floor; separate teeth.
+    { const dy = y + 1, dz = z + 1, u = -c * dy - s * dz, v = -s * dy + c * dz;
+      const lw = 4 - u * 0.13, lu = Math.round(u), lv = Math.round(v);
+      if (u >= 0.5 && u <= 12.5 && ax <= lw) {
+        if (v >= -3 + u * 0.1 && v <= 0.5) return lv === 0 && ax < lw - 1 ? 'R' : v < -2 + u * 0.1 && ax > lw - 1.2 ? 'n' : 'k';
+        if ((lv === 1 || (lv === 2 && open > 0.2)) && lu >= 2 && lu <= 12 && lu % 3 === 0 && ax > lw - 1.6) return 'T';
+        if (lv === 3 && lu === 3 && ax > lw - 1.6 && open > 0.4) return 'T';
+      } }
+    // The upper jaw, lifted a little about the same hinge: the long snout with its nostrils, teeth on its lip.
+    { const dy = y + 1, dz = z + 1, u = -cl * dy + sl * dz, w = sl * dy + cl * dz;   // u along, w up
+      const lu = Math.round(u), lw2 = Math.round(w);
+      if (u >= 0.5 && u <= 14.5) {
+        const top = u > 11 ? 3.2 : 3.2 + (11 - u) * 0.3, hw = 2.6 + (14.5 - u) * 0.14;
+        if (ax <= hw && w >= 0.5 && w <= top) {
+          if (lw2 === Math.round(top)) return lu >= 13 && ax === 1 ? 'c' : ax > hw - 1 ? 'n' : 'k';   // nostrils, neon edges
+          return lw2 === 1 && ax < hw - 1 ? 'R' : 'k';   // the roof of the mouth, lit by the furnace
+        }
+        if ((lw2 === 0 || (lw2 === -1 && open > 0.2)) && lu >= 2 && lu <= 14 && (lu + 1) % 3 === 0 && ax > hw - 1.6 && ax <= hw) return 'T';
+        if (lw2 === -2 && (lu === 5 || lu === 11) && ax > hw - 1.6 && ax <= hw && open > 0.4) return 'T';   // fangs
+      } }
+    // The throat: the furnace burning between the jaws at their hinge.
+    if (y >= -3 && y <= -1 && ax <= 2 && z >= -1 - Math.round((-1 - y) * s * 2) && z <= 0) return ax === 0 && y === -2 ? 'W' : 'J';
+    // The skull: deep, broad behind the eyes, veins along the crown.
+    if (y >= -2 && y <= 5 && z >= -2) {
+      const hw = y > 3 ? 4.5 : 5.5, top = y <= 1 ? 7 : 7 - (y - 1) * 0.6, ztop = top - (ax > 3 ? ax - 3 : 0) * 0.7;
+      if (ax <= hw && z <= ztop) {
+        // The eyes: big and slanted, set in the skull's front corners so they glare forward and to the side,
+        // white-hot at the centre.
+        if (ax >= hw - 1 && y <= 1 && z >= 2 + (y + 2) * 0.7 - 0.5 && z <= 4.5 + (y + 2) * 0.4) return ax === 5 && y === -1 && z === 3 ? 'P' : 'E';
+        if (y === -2 && ax >= 3 && z >= 2 && z <= 4 - (ax === 3 ? 1 : 0)) return ax === 4 && z === 3 ? 'P' : 'E';
+        if (z >= ztop - 1 && (ax === 0 || (ax === 2 && (y + 20) % 2 === 0))) return 'v';
         return 'k';
       }
     }
-    // Back horns at the shell's corners, hooked up and out.
-    if (y >= 8 && y <= 13 && A(ax - (12.5 + (y - 8) * 0.4)) <= 1 - (y - 8) * 0.1 && z >= 1 && z <= 2 + (y > 10 && y < 13 ? 1 : 0)) return y >= 11 ? 'n' : 'k';
-    // Scythe claws: out of the shell's front corners, reaching past the head and hooking in at the tips.
-    if (y >= -14 && y <= -3) {
-      const t = (-3 - y) / 11;
-      const cx = 10 + Math.sin(t * Math.PI) * 2.5 - (t > 0.7 ? (t - 0.7) * 16 : 0);
-      if (A(ax - cx) <= (t < 0.3 ? 1.3 : 0.8) && z >= 0 && z <= (t < 0.35 ? 1 : 0)) return t > 0.82 ? 'c' : 'k';
+    // A heavy brow over each eye, jutting forward in a scowl, dipping to the middle, a neon edge along it.
+    if (y >= -3 && y <= 1 && ax >= 2 && ax <= 7 && z === 6 + (ax >= 4 ? 1 : 0) - (y === -3 ? 1 : 0)) return ax >= 6 ? 'n' : 'k';
+    // Horns: from above the brows, sweeping back, out and up, neon toward the tips.
+    if (y >= 1 && y <= 9) {
+      const t = (y - 1) / 8, cx = 4 + t * 9, cz = 7 + t * t * 2.5;
+      if (A(ax - cx) <= 1.7 - t * 1.1 && A(z - cz) <= 1.7 - t * 1.1) return t > 0.6 ? 'n' : 'k';
+    }
+    // Spikes behind the jaws' hinge, swept back.
+    if (y >= 0 && y <= 7 && z >= -2 && z <= -1 && ax >= 5 && ax <= 5 + y * 0.6 && ax >= 5 + (y - 2) * 0.6) return y >= 5 ? 'n' : 'k';
+    // The neck: from its root (fixed, behind the skull) to the head, segments of armour curving down and away,
+    // a magenta spine with spikes along its top.
+    if (y0 >= off + 5 && y0 <= NECK) {
+      const t = (y0 - off - 5) / Math.max(1, NECK - off - 5), seg = Math.floor(t * 4 + 0.001), ring = (t * 4) % 1 > 0.8;
+      const hw = 3 - (ring ? 0.8 : 0), zc = 1 - t * 7, r = ring ? 1.8 : 2.4;
+      if (ax <= hw && A(z - zc) <= r) return Math.round(z - zc) === Math.round(r) && ax === 0 ? 'v' : 'k';
+      if (ax === 0 && !ring && seg < 4 && Math.round(z - zc) === Math.round(r) + 1 && (y0 - off) % 2 === 0) return 'v';
     }
     return '';
   });
 }
+/** The head's place along y, shut and how far it lunges wide open (cubes); the neck's root. Tuned so the hit
+ *  frame's reach per mood stays the old Wraith's (hunt 144, lock 192, strike 220 px below its centre). */
+const LUNGE = [0.8, 11.5], NECK = 12;
+/** Points on the Wraith with its jaws open by `open`, in its cube units: the middle of an eye on a side (-1 or 1),
+ *  the furnace in its throat, and the bite (between the jaws, halfway along them). */
+export function wraithSpots(open) {
+  const off = LUNGE[0] - LUNGE[1] * open, h = 0.95 * open / 2;
+  return {
+    eye: (side) => [side * 5.2, off - 1, 3.5],
+    throat: [0, off - 2.5, -0.5],
+    bite: [0, off - 1 - 7 * Math.cos(h), -1 - 7 * Math.sin(h)],
+  };
+}
 
 /** The Wraith's jaw by mood. */
-export const WRAITH_OPEN = { hunt: 0.35, lock: 0.7, strike: 1, hurt: 0.15, feed: 0.9 };
+export const WRAITH_OPEN = { hunt: 0.35, lock: 0.7, strike: 1, hurt: 0.15, feed: 1 };
 const wraiths = new Map();
 /** A model by kind (the Wraith's by mood, or by a jaw opening given as a number). */
 export function modelFor(kind, mood = 'hunt') {
@@ -296,6 +317,6 @@ export const DIST = { fighter: 40, wraith: 60, stalker: 34, husk: 30, lancer: 32
  *  banks only; the Wraith, heavy, leans a little and holds its face up to the camera. */
 export function poseFor(kind, step) {
   if (kind === 'fighter' || kind === 'core') return { roll: step * 0.24 };
-  if (kind === 'wraith') { const q = Math.sign(step); return { yaw: q * 0.12, roll: q * 0.2 }; }
+  if (kind === 'wraith') { const q = Math.sign(step); return { pitch: -0.45, yaw: q * 0.12, roll: q * 0.2 }; }
   return { yaw: step * 0.2, roll: step * 0.3 };
 }

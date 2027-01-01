@@ -1,6 +1,6 @@
 // The cast in cubes: each ship baked once per look (tilt, heat, jaw, lock) and reused; fire, cores and sparks live.
 import { WRAITH_MOODS, wraithMood, FIRE, FIRE_CELLS, FIRE_Q } from './hulls.js';
-import { modelFor, modelOf, poseFor, project, blownApart, SCALE, DIST } from './voxels.js';
+import { modelFor, modelOf, poseFor, project, blownApart, poseMatrix, turn, wraithSpots, SCALE, DIST } from './voxels.js';
 import { arrival } from './wraith.js';
 import { bake, drawVox } from './draw-voxels.js';
 import { bloom } from './draw-neon.js';
@@ -35,7 +35,7 @@ const alienPal = (kind, locked) => (locked ? { ...ALIEN_PAL[kind], E: M('#ffffff
 /** The Wraith: a dark body with cyan neon edges and magenta veins, white-gold teeth, a furnace that lights its face. */
 const WRAITH_PAL = {
   k: M('#221a48', 0, { s: 0.25 }), x: M('#0c0818'), n: M('#22f2ff', 0.9, { spill: 0.08 }), v: M('#ff2bd6', 0.8, { spill: 0.1 }),
-  T: M('#fffbe8', 1, { spill: 0.25 }), J: M('#ff9a18', 1, { spill: 0.6 }), W: M('#fff6c8', 1, { spill: 0.9 }), R: M('#ff3a12', 0.85, { spill: 0.3 }), E: M('#ffe040', 0.8, { spill: 0.12 }), P: M('#ffffff', 0.9, { spill: 0.15 }), c: M('#ff3ad0', 0.9, { spill: 0.1 }),
+  T: M('#fff3d0', 0.55, { spill: 0.04 }), J: M('#ff9a18', 1, { spill: 0.6 }), W: M('#fff6c8', 1, { spill: 0.9 }), R: M('#ff3a12', 0.85, { spill: 0.3 }), E: M('#ffe040', 0.8, { spill: 0.12 }), P: M('#ffffff', 0.9, { spill: 0.15 }), c: M('#ff3ad0', 0.9, { spill: 0.1 }),
   edge: '#8a4aff',
 };
 /** The heat cores' own colour: neither the hot fighter's gold nor the score's white. */
@@ -116,6 +116,14 @@ export function drawWraith(ctx, w, o = {}) {
   bloom(ctx, w.x, w.y, 260, lit ? '#ff2a6a' : '#7a20ff', 0.4 * a);
   const art = a < 1 ? buildArt(Math.floor(a * 8)) : playArt('wraith', w.turn ?? 0, w.jaw);
   drawVox(ctx, art, w.x, w.y, { rim: LOOK.rim, shadow: 0.5 * a, glow: 0.75 + 0.35 * Math.sin(t * 7), flash: w.flash > 0 ? 0.5 : 0 });
+  // Its eyes burn under the brow, seen from above too.
+  if (a >= 1) {
+    const step = Math.sign(w.turn ?? 0), m = poseMatrix(poseFor('wraith', step)), eye = wraithSpots(w.jaw / 7).eye;
+    for (const side of [-1, 1]) {
+      const [ex, ey] = project(turn(m, eye(side)), SCALE.wraith, DIST.wraith);
+      bloom(ctx, w.x + ex, w.y + ey, 30, '#ffd040', 0.8);
+    }
+  }
 }
 
 /** The Wraith part built (stage 0..7 of 8): its cubes land from the back forward, a band of them still flying in. */
