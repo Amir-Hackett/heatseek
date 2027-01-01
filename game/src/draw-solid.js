@@ -47,16 +47,18 @@ vec2 headMap(vec3 p) {
   float brow = sdRC(q, vec3(0.02, 0.21 - 0.05 * sq, 0.68), vec3(0.58, 0.38 + 0.03 * sq, 0.3), 0.11, 0.075);
   float snout = sdE(p - vec3(0.0, -0.07, 0.5), vec3(0.29, 0.17, 0.58));
   float ridge = sdRC(p, vec3(0.0, 0.06, 1.0), vec3(0.0, 0.46, 0.1), 0.04, 0.07);
-  float cheek = sdE(q - vec3(0.46, -0.2, 0.02), vec3(0.18, 0.24, 0.3));
-  float a = smin(skull, brow, 0.08);
-  a = smin(a, snout, 0.14);
+  float cheek = sdE(q - vec3(0.46, -0.2, 0.02), vec3(0.18, 0.24, 0.3)) + 0.012 * (abs(sin(q.y * 50.0 + q.z * 42.0)) - 0.6);
+  float a = smin(skull, snout, 0.14);
+  // Armour plates with grooves between them, then the brow, the ridge and the jaw muscle.
+  vec2 c = abs(fract(vec2(p.x * 6.0, p.z * 5.0 + p.y * 3.0)) - 0.5);
+  a = smin(a + 0.012 * smoothstep(0.36, 0.5, max(c.x, c.y)), brow, 0.08);
   a = smin(a, ridge, 0.05);
-  a = smin(a, cheek, 0.08);
+  a = smin(a, cheek, 0.06);
   a = max(a, -sdRC(q, vec3(0.06, 0.03, 1.03), vec3(0.11, 0.04, 0.95), 0.018, 0.012));
   // The neck, in overlapping plates; the jaw muscle over the hinge.
   vec3 na = vec3(0.0, -0.15, -0.36), nb = vec3(0.0, -1.25, -1.5);
   float t = clamp(dot(p - na, nb - na) / dot(nb - na, nb - na), 0.0, 1.0);
-  if (uNeck > 0.5) a = smin(a, sdRC(p, na, nb, 0.33, 0.5) - 0.035 * fract(t * 6.0 + 0.3), 0.12);
+  if (uNeck > 0.5) a = smin(a, sdRC(p, na, nb, 0.33, 0.5) - 0.08 * sqrt(fract(t * 7.0 + 0.3)), 0.1);
   a = smin(a, sdE(q - vec3(0.43, -0.24, -0.08), vec3(0.12, 0.18, 0.24)), 0.12);
   vec3 ef = eyeFrame(q);
   a = max(a, -sdE(ef, vec3(0.2, 0.1, 0.12)));
@@ -76,6 +78,9 @@ vec2 headMap(vec3 p) {
   float eye = sdE(ef + vec3(0.0, 0.0, 0.04), vec3(0.18, 0.08, 0.075));
   if (uGlee > 0.0) eye = max(eye, -sdE(ef - vec3(0.0, -0.1, 0.0), vec3(0.25, 0.1 * uGlee, 0.3)));
   if (eye < r.x) r = vec2(eye, 3.0);
+  // Seen whole (with its neck): a heavy lid over the top of each eye, the brow come down hard.
+  float lid = max(sdE(ef, vec3(0.2, 0.1, 0.11)), 0.15 - 0.5 * (q.z - 0.56) - q.y);
+  if (uNeck > 0.5 && lid < r.x) r = vec2(lid, 0.0);
   float throat = sdE(p - vec3(0.0, -0.32, 0.02), vec3(0.23, 0.08 + 0.17 * uJaw, 0.2));
   if (throat < r.x) r = vec2(throat, 2.0);
   // Upper teeth rooted in a red gum line; the second is a long fang.
@@ -84,7 +89,7 @@ vec2 headMap(vec3 p) {
   for (int i = 0; i < 5; i++) {
     float f = 0.2 + float(i) * 0.33;
     vec3 b = vec3(0.225 * sin(f), -0.2, 0.46 + 0.53 * cos(f));
-    float len = (i == 1) ? 0.32 : 0.17 - 0.015 * float(i);
+    float len = (i == 1) ? 0.34 : 0.1 + 0.12 * fract(float(i) * 0.37 + 0.4);
     float tooth = sdRC(q, b, b + vec3(-0.015, -len, 0.02 - 0.04 * len), 0.058, 0.004);
     if (tooth < r.x) r = vec2(tooth, 1.0);
   }
@@ -100,7 +105,7 @@ vec2 headMap(vec3 p) {
   for (int i = 0; i < 4; i++) {
     float f = 0.36 + float(i) * 0.36;
     vec3 b = vec3(0.215 * sin(f), -0.29, 0.44 + 0.5 * cos(f));
-    float len = (i == 0) ? 0.23 : 0.12 - 0.01 * float(i);
+    float len = (i == 0) ? 0.23 : 0.07 + 0.11 * fract(float(i) * 0.53 + 0.2);
     float tooth = sdRC(qj, b, b + vec3(-0.012, len * 1.15, 0.01), 0.052, 0.004);
     if (tooth < r.x) r = vec2(tooth, 1.0);
   }
@@ -208,6 +213,8 @@ vec3 shade(vec3 p, vec3 n, vec3 v, float m) {
     float sp = pow(max(dot(n, H), 0.0), m > 3.5 ? 12.0 : 50.0) * dif;
     col = alb * (keyC * dif * 1.6 + vec3(0.1, 0.16, 0.24)) * ao + vec3(0.4, 0.9, 1.0) * sp * (m > 3.5 ? 0.15 : 0.9) + fire * 0.45;
     col += uRim * rim * ao;
+    // An old scar slashed across the muzzle.
+    col = mix(col, vec3(0.55, 0.2, 0.25) * (dif + 0.4), smoothstep(0.014, 0.004, abs(ph.y - 0.5 * ph.x - 0.02 + 0.015 * sin(ph.x * 50.0))) * step(abs(ph.x), 0.4) * step(0.45, ph.z) * (m < 0.5 ? 1.0 : 0.0));
     float gill = smoothstep(0.36, 0.44, abs(ph.x)) * smoothstep(0.15, 0.07, abs(ph.y + 0.25)) * smoothstep(0.17, 0.08, abs(ph.z + 0.08)) * smoothstep(0.1, 0.0, 0.5 - abs(fract((ph.z - 0.4 * ph.y) * 9.0) - 0.5));
     col += vec3(1.0, 0.2, 0.04) * 1.6 * uFire * gill * (m < 0.5 ? 1.0 : 0.0);
     if (uHurt > 0.0) {
@@ -222,20 +229,21 @@ vec3 shade(vec3 p, vec3 n, vec3 v, float m) {
     float sp = pow(max(dot(n, H), 0.0), 70.0) * dif;
     col = alb * (keyC * dif * 0.9 + vec3(0.22, 0.22, 0.26)) * ao + alb * fire * 2.0 + sp * 1.5 + uRim * rim * 0.5;
   } else if (m < 2.5) {
-    // Gum and throat: dark red at the lips, a furnace of orange to white-gold at the back.
+    // Wet gum and throat: dark red at the lips, a furnace of orange to white-gold at the back.
     float glow = exp(-length(p - fp) / uHeadScale * 5.0);
-    col = vec3(0.5, 0.03, 0.06) * (keyC * dif * 0.4 + 0.1) * ao + vec3(0.9, 0.08, 0.05) * fire * ao * 0.6 + pow(max(dot(n, H), 0.0), 40.0) * dif * 0.3 + mix(mix(vec3(0.4, 0.02, 0.02), vec3(1.0, 0.3, 0.03), smoothstep(0.25, 0.6, glow)), vec3(1.0, 0.88, 0.55), smoothstep(0.62, 0.9, glow)) * (0.2 + 2.6 * glow) * uFire * 0.6;
+    col = vec3(0.5, 0.03, 0.06) * (keyC * dif * 0.4 + 0.1) * ao + vec3(0.9, 0.08, 0.05) * fire * ao * 0.6 + pow(max(dot(n, H), 0.0), 90.0) * (dif + 0.3) * 1.5 + mix(mix(vec3(0.4, 0.02, 0.02), vec3(1.0, 0.3, 0.03), smoothstep(0.25, 0.6, glow)), vec3(1.0, 0.88, 0.55), smoothstep(0.62, 0.9, glow)) * (0.2 + 2.6 * glow) * uFire * 0.6;
   } else if (m < 3.5) {
     // Burning eyes, white-hot at the centre, each with a black slit aimed along uLook.
     vec3 ph = tr(uHeadRot) * (p - uHeadPos) / uHeadScale;
     vec3 ef = eyeFrame(vec3(abs(ph.x), ph.y, ph.z));
-    vec3 look = tr(uHeadRot) * uLook;
-    if (ph.x < 0.0) look.x = -look.x;
-    vec2 d = ef.xy - look.xy * vec2(0.09, 0.03);
-    float edge = smoothstep(0.12, 0.05, length(ef.xy / vec2(0.15, 0.065)) * 0.1);
-    vec3 iris = mix(vec3(1.0, 0.3, 0.02), vec3(1.0, 0.95, 0.55), smoothstep(0.09, 0.0, length(d * vec2(1.0, 1.5))));
-    col = iris * 2.2 * (0.45 + 0.55 * edge);
-    col = mix(col, vec3(0.02, 0.0, 0.0), smoothstep(0.004, 0.0, abs(d.x) - 0.012 * (1.0 - smoothstep(0.0, 0.07, abs(d.y)))) * step(abs(d.y), 0.07));
+    vec3 L = tr(uHeadRot) * uLook;
+    if (ph.x < 0.0) L.x = -L.x;
+    L = normalize(L);
+    vec3 e3 = normalize(vec3(abs(ph.x), ph.y, ph.z) - vec3(0.25, 0.16 - 0.02 * uSquint, 0.5));
+    float fc = dot(e3, L), edge = smoothstep(0.12, 0.05, length(ef.xy / vec2(0.15, 0.065)) * 0.1);
+    col = mix(vec3(1.0, 0.3, 0.02), vec3(1.0, 0.95, 0.55), smoothstep(0.6, 1.0, fc)) * 2.2 * (0.45 + 0.55 * edge);
+    // The pupil: a thin upright slit on the side that faces its prey.
+    col = mix(col, vec3(0.02, 0.0, 0.0), smoothstep(0.06, 0.04, abs(dot(e3, normalize(cross(L, vec3(0.0, 1.0, 0.0)))))) * smoothstep(0.5, 0.7, fc));
   } else if (m < 5.5) {
     // The fighter's hull gives off light: white-hot down the spine, orange toward the edges, neon lines along the
     // wing edges and panels (snapped: dimmer, the break burning).
