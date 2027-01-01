@@ -1,5 +1,4 @@
-// A simple scripted pilot: the screenshots and the tests drive the real run with it.
-// It plans with round reaches (fast, and good enough to dodge); the run itself tests hits on the drawn cells.
+// A simple scripted pilot for the screenshots and the tests (it plans with round reaches).
 import { SHIP, W, HUNTERS } from './rules.js';
 import { committed } from './wraith.js';
 
@@ -20,9 +19,7 @@ export function autopilot(run, ventAt = 5, o = {}) {
   // Hunting a locking Wraith, it holds its heat (and its vent) for the kill.
   const hunting = run.wraith?.state === 'lock' && ship.heat >= 5 && ventAt < 99;
   if (ship.ventCd <= 0 && !hunting && (ship.heat >= ventAt || (threat > 6 && ship.heat > 0))) input.vent = true;
-  // A locking Wraith. Running hot, the pilot holds under it and pours fire into its open jaw; once its lane is fixed,
-  // it vents if the Wraith still has fight in it (the safe choice), or else slips out of the lane for the kill.
-  // Running cooler, it simply vents to break the lock (unless it was told to hold its heat).
+  // A locking Wraith: hot, it holds and fires, then vents or slips the lane; cooler, it vents.
   const w = run.wraith;
   if (w && ventAt < 99 && ship.ventCd <= 0) {
     const tryKill = ship.heat >= 5;

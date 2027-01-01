@@ -11,7 +11,9 @@ export function prepareShot(app, params) {
   const ventAt = Number(params.get('vent') ?? 5) || 5;
   // &quit=T: from T seconds on, the pilot lets go of the keys (to show how a run ends when the hunter is not fled).
   const quitAt = Number(params.get('quit') ?? 99);
-  const pilot = (run) => (run.t >= quitAt ? {} : autopilot(run, ventAt));
+  // &hold=1: the pilot never vents (to show the last seconds at full heat, the Wraith locked on).
+  const hold = params.get('hold') === '1';
+  const pilot = (run) => (run.t >= quitAt ? {} : hold ? { ...autopilot(run, ventAt), vent: false } : autopilot(run, ventAt));
   if (shot === 'title') {
     app.mode = 'title';
     app.demo = newRun(seed, 0, true);
