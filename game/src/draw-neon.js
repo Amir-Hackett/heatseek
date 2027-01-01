@@ -124,6 +124,8 @@ function textPath(text, size, weight, wide) {
   return hit;
 }
 
+/** One fill for every letter when set (the contrast test finds the words by it). */
+export const TEXT = { fill: null };
 /**
  * Heavy lettering, cap height centred on y (fill, ink, depth, glow, shine, slant). Returns the width drawn.
  */
@@ -155,7 +157,7 @@ export function letter(g, text, x, y, size, o = {}) {
     g.lineWidth = m.stroke + ow * 2;
     g.stroke(p);
   }
-  let fill = o.fill ?? '#ffffff';
+  let fill = TEXT.fill ?? o.fill ?? '#ffffff';
   if (Array.isArray(fill)) {
     const gr = g.createLinearGradient(0, -size / 2 - m.stroke / 2, 0, size / 2 + m.stroke / 2);
     fill.forEach((c, i) => gr.addColorStop(i / (fill.length - 1), c));

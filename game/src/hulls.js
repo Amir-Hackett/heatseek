@@ -21,37 +21,6 @@ export function wraithMood(w) {
   return 'hunt';
 }
 
-/** The Wraith's parts for a mood. */
-export function wraithParts(mood = 'hunt') {
-  const open = (WRAITH_MOODS[mood] ?? WRAITH_MOODS.hunt).open;
-  const drop = 34 * open;
-  const head = sym([
-    [0, -100, 1], [14, -80], [44, -90], [92, -112], [150, -104, 1], [106, -86], [100, -64], [140, -22, 1], [104, -8],
-    [88, 18], [64, 42], [34, 54], [0, 58],
-  ]);
-  const maw = sym([[0, 36], [50, 36], [70, 52 + drop * 0.4], [58, 70 + drop], [0, 78 + drop]], 2);
-  const jaw = sym([
-    [0, 80 + drop], [46, 72 + drop], [72, 50 + drop * 0.6], [84, 26], [98, 34], [94, 72 + drop * 0.8],
-    [62, 108 + drop], [26, 124 + drop], [0, 130 + drop, 1],
-  ]);
-  const upper = [];
-  for (const [x, len, w] of [[42, 44, 15], [24, 22, 10], [8, 16, 8]]) {
-    for (const s of [-1, 1]) upper.push(fang(s * x - w / 2, s * x + w / 2, 50, s * (x - 2), 50 + len * (0.7 + 0.3 * open)));
-  }
-  const lower = [];
-  for (const [x, len, w] of [[56, 34, 14], [32, 20, 10], [14, 14, 8]]) {
-    const y = 76 + drop - (x > 50 ? 8 : 2);
-    for (const s of [-1, 1]) lower.push(fang(s * x - w / 2, s * x + w / 2, y, s * (x - 1), y - len * (0.7 + 0.3 * open)));
-  }
-  return { head, maw, jaw, upper, lower, drop };
-}
-
-/** The right eye: a slanted blade. */
-export const WRAITH_EYE = smooth([[10, -14, 1], [40, -38], [96, -60, 1], [74, -24], [38, -6]], 3);
-/** The brow over each eye: a heavy ridge angled down to the middle, the scowl. */
-export const WRAITH_BROW = smooth([[2, -28, 1], [52, -60], [104, -80, 1], [108, -62], [56, -46], [12, -18, 1]], 2);
-/** Where each pupil rests (right eye), and how far it may travel toward its prey. */
-export const WRAITH_PUPIL = { x: 50, y: -32, reach: 14 };
 /** What is hit: the solid head's silhouette in play (right half, crest to chin), traced from its render, by mood. */
 const WR_TOP = [[0, -116], [5, -96], [10, -71], [13, -66], [19, -61], [39, -54], [47, -54], [59, -59], [108, -96], [114, -96],
   [126, -91], [124, -86], [86, -41], [89, -31], [88, -21], [73, -11], [74, 9], [85, 34], [85, 49], [81, 64], [72, 74]];
@@ -246,14 +215,4 @@ export function mirror(half) {
 /** A smooth symmetric outline from its right half. */
 function sym(half, rounds = 3) {
   return smooth(mirror(half), rounds);
-}
-
-/** The left-hand twin of a right-hand part. */
-export function flip(poly) {
-  return poly.map(([x, y]) => [-x, y]);
-}
-
-/** A fang from a base (x0..x1 at y) to its tip: a sharp, slightly curved triangle. */
-function fang(x0, x1, y, tx, ty) {
-  return smooth([[x0, y], [(x0 + tx) / 2 + (x1 - x0) * 0.15, (y + ty) / 2], [tx, ty, 1], [x1, y]], 2);
 }

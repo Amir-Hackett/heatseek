@@ -118,9 +118,10 @@ function flameTrail(ctx, tx, ty, ex, ey, clock, thick = 1) {
 
 /** The rule in two short heavy lines, one colour each, and the length of a run. */
 function ruleLines(ctx, x, y, size, align = 'left') {
-  const o = { weight: 0.26, align };
-  letter(ctx, 'FLY HOT, SCORE MORE', x, y, size, { ...o, fill: ['#ffffff', '#ff9a2a'] });
-  letter(ctx, '↓ CASH IN BEFORE IT BITES', x, y + size * 1.8, size, { ...o, fill: ['#ffffff', '#5af0ff'] });
+  // Pale, with a thick dark edge and a dark halo: they read on any part of the burst.
+  const o = { weight: 0.26, align, ow: 5, glow: '#0a0018', glowBlur: 18 };
+  letter(ctx, 'FLY HOT, SCORE MORE', x, y, size, { ...o, fill: ['#ffffff', '#ffe890'] });
+  letter(ctx, '↓ CASH IN BEFORE IT BITES', x, y + size * 1.8, size, { ...o, fill: ['#ffffff', '#b0f6ff'] });
 }
 
 /** The solid title, or false without WebGL. */
@@ -195,7 +196,7 @@ export function button(ctx, text, x, cy, clock, align = 'center', size = 22) {
   ctx.shadowColor = '#ff2bd6'; ctx.shadowBlur = 16 + 14 * pulse;
   ctx.beginPath(); ctx.roundRect(x0, cy - h / 2, w, h, 11); ctx.fill();
   ctx.restore();
-  letter(ctx, text, x0 + w / 2, cy, size, { fill: '#ffffff', ink: '#3a0030', align: 'center', weight: 0.22 });
+  letter(ctx, text, x0 + w / 2, cy, size, { fill: '#ffffff', ink: '#2a0024', align: 'center', weight: 0.22, ow: 5 });
   return { x0, y0: cy - h / 2, x1: x0 + w, y1: cy + h / 2 };
 }
 
@@ -205,7 +206,7 @@ const COLD_RED = ['#ffffff', '#ffd0e0', '#ff7a9a', '#ff3a5a', '#c0102a'];
 
 /** HEATSEEK, huge, in two stacked lines of heavy hot metal with depth and glow. */
 export function logo(ctx, x, y, size) {
-  const o = { fill: HOT, depth: [size * 0.06, size * 0.1, '#7a0828'], glow: 'rgba(255,90,30,0.9)', glowBlur: size * 0.35, shine: '#ffffff', slant: 0.12, weight: 0.24, wide: 1.25 };
+  const o = { fill: ['#ffffff', '#fff2a0', '#ffc040', '#ffa830'], depth: [size * 0.06, size * 0.1, '#7a0828'], glow: '#1a0010', glowBlur: size * 0.3, shine: '#ffffff', slant: 0.12, weight: 0.24, wide: 1.25 };
   letter(ctx, 'HEAT', x, y, size, o);
   letter(ctx, 'SEEK', x, y + size * 1.32, size, o);
 }
@@ -218,7 +219,7 @@ export function drawTitle(ctx, demo, clock) {
     drawArt(ctx, closeUp('hero', 'fighter', 1.6, { heat: 8 }), 330, 420, { angle: -0.3 });
   }
   logo(ctx, 34, 62, 66);
-  letter(ctx, '60 SECONDS', 38, 222, 15, { fill: '#ffe070', weight: 0.24, wide: 1.3 });
+  letter(ctx, '60 SECONDS', 38, 222, 15, { fill: '#ffe070', weight: 0.24, wide: 1.3, ow: 4.5, glow: '#0a0018', glowBlur: 12 });
   button(ctx, 'PRESS ← → TO FLY', 34, 282, clock, 'left', 17);
   ruleLines(ctx, 930, 536, 22, 'right');
 }
