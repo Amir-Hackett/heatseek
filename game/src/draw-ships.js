@@ -1,5 +1,5 @@
 // The cast in cubes: each ship baked once per look (tilt, heat, jaw, lock) and reused; fire, cores and sparks live.
-import { WRAITH_MOODS, wraithMood, FIRE } from './hulls.js';
+import { WRAITH_MOODS, wraithMood, FIRE, FIRE_CELLS, FIRE_Q } from './hulls.js';
 import { modelFor, modelOf, poseFor, project, blownApart, SCALE, DIST } from './voxels.js';
 import { arrival } from './wraith.js';
 import { bake, drawVox } from './draw-voxels.js';
@@ -48,13 +48,13 @@ function artOf(key, make) {
   return a;
 }
 
-/** A ship in play by kind, tilt step and look: heat for the fighter, jaw rows (0..5) for the Wraith, 'L' for an
+/** A ship in play by kind, tilt step and look: heat for the fighter, jaw rows (0..7) for the Wraith, 'L' for an
  *  alien locked on. */
 export function playArt(kind, step = 0, look = 0) {
   return artOf(`${kind}|${step}|${look}`, () => {
     const pose = poseFor(kind, step);
     if (kind === 'fighter') return bake(modelFor('fighter'), fighterPal(look), pose, SCALE.fighter, DIST.fighter);
-    if (kind === 'wraith') return bake(modelFor('wraith', look / 5), WRAITH_PAL, pose, SCALE.wraith, DIST.wraith);
+    if (kind === 'wraith') return bake(modelFor('wraith', look / 7), WRAITH_PAL, pose, SCALE.wraith, DIST.wraith);
     return bake(modelFor(kind), alienPal(kind, look === 'L'), pose, SCALE[kind], DIST[kind]);
   });
 }
@@ -105,7 +105,7 @@ export function drawAlien(ctx, e, x, y, o = {}) {
 /** The Wraith: it builds itself out of cubes as it arrives; its jaw opens and shuts a row at a time; veins pulse. */
 export function drawWraith(ctx, w, o = {}) {
   const t = o.t ?? 0, a = arrival(w);
-  const want = Math.round(WRAITH_MOODS[wraithMood(w)] * 5);
+  const want = Math.round(WRAITH_MOODS[wraithMood(w)] * 7);
   w.jawT = (w.jawT ?? 0) + 1 / 60;
   if (w.jaw === undefined) w.jaw = want;
   if (w.jaw !== want && w.jawT > 0.05) { w.jaw += Math.sign(want - w.jaw); w.jawT = 0; }
@@ -130,40 +130,35 @@ function buildArt(stage) {
 
 /** The fighter's bolts: stacked bright cells (hot: gold). */
 export function drawBolt(ctx, s) {
-  const p = s.heavy ? FIRE.heavy : FIRE.bolt;
+  const p = (s.heavy ? FIRE.heavy : FIRE.bolt)[0];
   const w = p[1][0] - p[0][0], h = p[2][1] - p[1][1];
   if (!QUALITY.low) bloom(ctx, s.x, s.y, h * 1.4, s.hot ? '#ffa020' : '#30e8ff', 0.6);
   ctx.fillStyle = s.hot ? '#ffb020' : '#1ab8ff';
   ctx.fillRect(s.x - w / 2 - 1, s.y - h / 2 - 1, w + 2, h + 2);
-  ctx.fillStyle = s.hot ? (s.heavy ? '#ffe070' : '#fff0b0') : '#e8feff';
+  ctx.fillStyle = s.hot ? (s.heavy ? '#ffe070' : '#fffae0') : '#e8feff';
   for (let i = 0; i < 3; i++) ctx.fillRect(s.x - w / 2, s.y - h / 2 + (i * h) / 3, w, h / 3 - 1);
 }
 
 // Alien fire as little grids of cubes: a plasma spike and an acid drop, both danger red with white-hot hearts.
-const FIRE_CELLS = { plasma: ['.R.', 'RWR', 'RWR', 'RWR', 'RWR', '.R.', '.R.'], drip: ['.RR.', 'RWWR', 'RWWR', 'RRRR', '.RR.', '..R.'] };
 const fireArt = new Map();
 function fireSprite(kind) {
   let a = fireArt.get(kind);
   if (a) return a;
-  const rows = FIRE_CELLS[kind], q = kind === 'drip' ? 4.6 : 4.6, k = 3;
-  const w = rows[0].length * q, h = rows.length * q;
+  // At 5x a cell is 23 whole pixels, so neighbouring cells meet without a seam of half-covered pixels.
+  const rows = FIRE_CELLS[kind], k = 5, q = FIRE_Q * k, m = 8 * k;
+  const w = rows[0].length * FIRE_Q, h = rows.length * FIRE_Q;
   const c = document.createElement('canvas');
   c.width = (w + 16) * k; c.height = (h + 16) * k;
   const g = c.getContext('2d');
-  g.scale(k, k);
-  g.translate(8, 8);
-  g.shadowColor = '#ff2030'; g.shadowBlur = 8;
-  rows.forEach((row, r) => [...row].forEach((ch, i) => {
-    if (ch === '.') return;
-    g.fillStyle = ch === 'W' ? '#fff4f0' : '#ff3a4a';
-    g.fillRect(i * q, r * q, q, q);
-    g.shadowBlur = 0;
-    g.fillStyle = ch === 'W' ? '#ffffff' : '#ff9aa0';
-    g.fillRect(i * q, r * q, q, q * 0.28);
-    g.fillStyle = 'rgba(60,0,8,0.7)';
-    g.fillRect(i * q + q - 1, r * q, 1, q);
-    g.fillRect(i * q, r * q + q - 1, q, 1);
-  }));
+  const each = (f) => rows.forEach((row, r) => [...row].forEach((ch, i) => ch !== '.' && f(m + i * q, m + r * q, ch)));
+  g.shadowColor = '#ff2030'; g.shadowBlur = 40; g.fillStyle = '#ff3a4a';
+  each((x, y) => g.fillRect(x, y, q, q));
+  g.shadowBlur = 0;
+  each((x, y, ch) => {
+    g.fillStyle = ch === 'W' ? '#fff4f0' : '#ff3a4a'; g.fillRect(x, y, q, q);
+    g.fillStyle = ch === 'W' ? '#ffffff' : '#ff9aa0'; g.fillRect(x, y, q, 6);
+    g.fillStyle = '#5a0410'; g.fillRect(x + q - 4, y, 4, q); g.fillRect(x, y + q - 4, q, 4);
+  });
   a = { c, w: w + 16, h: h + 16 };
   fireArt.set(kind, a);
   return a;
@@ -171,7 +166,7 @@ function fireSprite(kind) {
 
 /** Alien fire, with a streak of light behind it. */
 export function drawHazard(ctx, h) {
-  const a = fireSprite(h.kind === 'drip' ? 'drip' : 'plasma');
+  const a = fireSprite(h.kind === 'drip' ? 'acid' : 'plasma');
   if (!QUALITY.low) {
     ctx.save();
     ctx.globalAlpha = 0.4;
@@ -270,7 +265,7 @@ export function drawBlasts(ctx, blasts) {
 const queue = [];
 for (const h of [0, 2, 4, 6, 8]) queue.push(['fighter', 0, h]);
 for (const k of ['stalker', 'husk', 'lancer']) for (const l of ['U', 'L']) queue.push([k, 0, l]);
-for (let j = 0; j <= 5; j++) queue.push(['wraith', 0, j]);
+for (let j = 0; j <= 7; j++) queue.push(['wraith', 0, j]);
 for (const s of [-1, 1, -2, 2, -3, 3]) {
   for (const h of [0, 4, 8]) queue.push(['fighter', s, h]);
   for (const k of ['stalker', 'husk', 'lancer']) queue.push([k, s, 'U'], [k, s, 'L']);
@@ -279,6 +274,6 @@ for (const s of [-1, 1, -2, 2, -3, 3]) {
 export function prewarm(budget) {
   let n = 0;
   while (queue.length && n++ < budget) playArt(...queue.shift());
-  fireSprite('plasma'); fireSprite('drip');
+  fireSprite('plasma'); fireSprite('acid');
   return queue.length === 0;
 }

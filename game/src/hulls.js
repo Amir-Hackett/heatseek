@@ -72,15 +72,17 @@ export function alienFrame(e) {
 
 // ---- Fire: small solid shapes, in px. ----
 const capsule = (w, h) => smooth([[-w / 2, -h / 2, 1], [w / 2, -h / 2, 1], [w / 2, h / 2, 1], [-w / 2, h / 2, 1]], 0);
-/** Plasma spike, acid drop, the fighter's bolts. */
-export const FIRE = {
-  bolt: capsule(6, 22),
-  heavy: capsule(10, 28),
-  plasma: smooth([[0, -16, 1], [7, -2], [5, 8], [0, 14, 1], [-5, 8], [-7, -2]], 2),
-  acid: smooth([[0, -14, 1], [8, 0], [9, 7], [0, 13], [-9, 7], [-8, 0]], 3),
-  dot: capsule(1, 1),
-};
-export const SPRITES = Object.fromEntries(Object.entries(FIRE).map(([k, p]) => [k, rasterize([p], 1)]));
+/** Alien fire as little grids of cubes (R red, W white-hot), FIRE_Q px each, centred: hit exactly as drawn. */
+export const FIRE_CELLS = { plasma: ['.R.', 'RWR', 'RWR', 'RWR', 'RWR', '.R.', '.R.'], acid: ['.RR.', 'RWWR', 'RWWR', 'RRRR', '.RR.', '..R.'] };
+export const FIRE_Q = 4.6;
+const cells = (rows) => rows.flatMap((row, r) => [...row].flatMap((ch, i) => {
+  if (ch === '.') return [];
+  const x = (i - row.length / 2) * FIRE_Q, y = (r - rows.length / 2) * FIRE_Q;
+  return [[[x, y], [x + FIRE_Q, y], [x + FIRE_Q, y + FIRE_Q], [x, y + FIRE_Q]]];
+}));
+/** The fighter's bolts, a point, and the alien fire's cells. */
+export const FIRE = { bolt: [capsule(6, 22)], heavy: [capsule(10, 28)], dot: [capsule(1, 1)], plasma: cells(FIRE_CELLS.plasma), acid: cells(FIRE_CELLS.acid) };
+export const SPRITES = Object.fromEntries(Object.entries(FIRE).map(([k, p]) => [k, rasterize(p, 1)]));
 
 /** The shape of a piece of alien fire. */
 export function hazardSprite(h) {

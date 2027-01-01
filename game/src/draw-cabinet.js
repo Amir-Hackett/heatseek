@@ -11,7 +11,7 @@ import { FIGHTER, project, poseMatrix, turn } from './voxels.js';
 export const SCENES = {
   // The instant before the bite: jaws wide over the gold fighter tearing away, stalkers closing from the side.
   title: {
-    wraith: { s: 19, at: [650, 222], pose: { pitch: -0.72, yaw: 0.32, roll: 0.1 }, D: 60, jaw: 1 },
+    wraith: { s: 18.5, at: [684, 211], pose: { pitch: -0.72, yaw: 0.32, roll: 0.1 }, D: 60, jaw: 1 },
     fighter: { s: 12, at: [330, 455], pose: { yaw: 2.3, roll: -0.7, pitch: 0.35 }, D: 50, heat: 3 },
     stalkers: [{ s: 6.5, at: [90, 330], pose: { yaw: -0.9, roll: 0.4 } }, { s: 5.6, at: [150, 420], pose: { yaw: -0.7, roll: 0.3 } }],
   },
@@ -144,7 +144,7 @@ const COLD_RED = ['#ffffff', '#ffd0e0', '#ff7a9a', '#ff3a5a', '#c0102a'];
 
 /** HEATSEEK, huge, in neon pixel letters: white and cyan above, magenta below, a stepped block shadow, a glow. */
 export function logo(ctx, x, y, size) {
-  letter(ctx, 'HEATSEEK', x, y, size, { fill: ['#ffffff', '#b0fcff', '#30e8ff', '#30e8ff', '#ff5ae0', '#ff2bd6', '#e0109a'], depth: [size * 0.08, size * 0.1, '#5a0a6a'], glow: '#ff2bd6', glowBlur: size * 0.35, ow: 4, wide: 1.2 });
+  letter(ctx, 'HEATSEEK', x, y, size, { fill: ['#ffffff', '#b0fcff', '#30e8ff', '#30e8ff', '#ff8aec', '#ff5ae0', '#ff3ad8'], depth: [size * 0.08, size * 0.1, '#5a0a6a'], glow: '#1a0024', glowBlur: size * 0.3, ow: 4, wide: 1.2 });
 }
 
 /** Title: the bite, the logo, the run's length, one button, the rule. */

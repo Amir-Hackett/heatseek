@@ -59,7 +59,7 @@ export function skyFor(zone, play = false) {
     if (play) {
       // Darker behind the action; the planet in stepped rings of light.
       const e = Math.exp(-(((x - w / 2) / (w * 0.32)) ** 2) - (((y - h * 0.56) / (h * 0.34)) ** 2));
-      p = p.map((v) => v * (1 - 0.6 * e) * (1 - 0.35 * Math.max(0, y / h - 0.6) / 0.4));
+      p = p.map((v) => v * 0.8 * (1 - 0.6 * e) * (1 - 0.35 * Math.max(0, y / h - 0.6) / 0.4));
       const r = Math.hypot(x + 0.5 - ox, y + 0.5 - oy) / or;
       if (r < 1) {
         const l = Math.floor((1.25 - Math.hypot(x + 0.5 - ox + or * 0.4, y + 0.5 - oy + or * 0.4) / (or * 1.1)) * 4) / 4;
