@@ -11,7 +11,7 @@ import { FIGHTER, project, poseMatrix, turn } from './voxels.js';
 export const SCENES = {
   // The instant before the bite: jaws wide over the gold fighter tearing away, stalkers closing from the side.
   title: {
-    wraith: { s: 15, at: [715, 165], pose: { pitch: -0.35, yaw: 0.1, roll: 0.06 }, D: 60, jaw: 0.5 },
+    wraith: { s: 14, at: [725, 160], pose: { pitch: -0.3, yaw: 0.2, roll: 0.32 }, D: 60, jaw: 0.65 },
     fighter: { s: 11.5, at: [515, 408], pose: { yaw: 2.3, roll: -0.7, pitch: 0.35 }, D: 50, heat: 6 },
     stalkers: [{ s: 7, at: [95, 435], pose: { yaw: -0.9, roll: 0.4 } }, { s: 6, at: [225, 520], pose: { yaw: -0.7, roll: 0.3 } }],
   },
