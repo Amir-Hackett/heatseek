@@ -1,5 +1,5 @@
 // Scoring: every point says what earned it. Heat multiplies everything; venting cashes the heat in.
-import { HUNTERS, WRAITH, ZONES, SURVIVOR_BONUS, VENT, HEARTS, MAX_HEAT, SHIP, W, H, heatMultiplier } from './rules.js';
+import { HUNTERS, WRAITH, ZONES, SURVIVOR_BONUS, VENT, HEARTS, MAX_HEAT, SHIP, DROP, W, H, heatMultiplier } from './rules.js';
 import { textWidth } from './font.js';
 import { wraithBox } from './wraith.js';
 import { alienFrame } from './hulls.js';
@@ -136,16 +136,35 @@ export function placeMessages(run) {
     // Beside the Wraith the lines shrink, if they must, to fit the room on the wider side.
     const room = f ? Math.max(f.x0, W - f.x1) - 26 : W - 32;
     if (widest(sizes) > room) sizes = sizes.map((z) => z * Math.max(0.5, room / widest(sizes)));
-    const wide = widest(sizes);
-    const tall = sizes.reduce((s, z) => s + z * 1.6, 0);
-    let x0, y0;
-    if (f) {
-      x0 = W - f.x1 >= f.x0 ? f.x1 + 10 : f.x0 - 10 - wide;
-      y0 = Math.max(PANEL_H + 10, run.wraith.y - tall / 2 - 10);
-    } else {
-      x0 = Math.max(16, Math.min(W - 16 - wide, run.ship.x - wide / 2));
-      y0 = SHIP.y - 96 - tall;
+    // The free place nearest where it belongs: beside the Wraith on its wider side, or, with no Wraith, beside the
+    // fighter's lane (never in it, where the cores and the fire come down). Free means on screen and clear of the
+    // panel, the fighter, the Wraith and every alien's face. Where nothing is free the lines shrink a step and it
+    // looks again; failing that, it stands where it belongs.
+    const lane = { x0: run.ship.x - 70, y0: PANEL_H, x1: run.ship.x + 70, y1: H };
+    const full = sizes;
+    let wide, tall, best = null, ax, ay;
+    for (const k of [1, 0.85, 0.72, 0.62]) {
+      sizes = full.map((z) => z * k);
+      wide = widest(sizes);
+      tall = sizes.reduce((s, z) => s + z * 1.6, 0);
+      if (f) {
+        ax = W - f.x1 >= f.x0 ? f.x1 + 10 : f.x0 - 10 - wide;
+        ay = Math.max(PANEL_H + 10, run.wraith.y - tall / 2 - 10);
+      } else {
+        ax = run.ship.x < W / 2 ? run.ship.x + 84 : run.ship.x - 84 - wide;
+        ay = SHIP.y - 110 - tall;
+      }
+      for (let y = PANEL_H + 6; y <= H - 56 - tall; y += 12) {
+        for (let x = 8; x <= W - 8 - wide; x += 16) {
+          const d = Math.hypot(x - ax, (y - ay) * 1.5);
+          if (best && d >= best.d) continue;
+          const b = { x0: x, y0: y, x1: x + wide, y1: y + tall };
+          if (!overlaps(b, lane) && !busy.some((q) => overlaps(b, q))) best = { x, y, d };
+        }
+      }
+      if (best) break;
     }
+    let [x0, y0] = best ? [best.x, best.y] : [ax, ay];
     x0 = Math.max(8, Math.min(W - 8 - wide, x0));
     // On screen, between the panel and the bottom strip, even beside a Wraith diving down its lane.
     y0 = Math.max(PANEL_H + 6, Math.min(H - 56 - tall, y0));
@@ -172,6 +191,39 @@ export function placeMessages(run) {
     if (spot) { out.popups.push(spot); busy.push(spot.box); }
   }
   return out;
+}
+
+/**
+ * The countdown's look: white, 30 px; in the last 10 s the brightest value on the panel, glowing red, and at each
+ * second it swells and settles back (it never dims).
+ */
+export function clockLook(left) {
+  if (left > 10) return { size: 30, fill: '#ffffff', glow: null, alpha: 1 };
+  const into = Math.ceil(left) - left;
+  const swell = left > 0 ? Math.max(0, 1 - into / 0.35) : 0;
+  return { size: 31 + 8 * swell, fill: ['#ffffff', '#fff4b0'], glow: 'rgba(255,50,60,0.95)', glowBlur: 14 + 10 * swell, alpha: 1 };
+}
+
+/**
+ * Where the fighter's label ("YOU", or its multiplier) goes: beside the fighter, on the side away from the screen
+ * edge, or the other side when a heat core is there; while cores are on both sides it waits unseen, so a core never
+ * sits on it. Returns {x, align, box} or null.
+ */
+export function labelSpot(run) {
+  const ship = run.ship;
+  const text = ship.heat ? `x${ship.heat + 1}` : 'YOU';
+  const size = ship.heat ? 26 : 18;
+  const w = textWidth(text, size, 0.22);
+  const first = ship.x > W - 190 ? -1 : 1;
+  for (const side of [first, -first]) {
+    const x = ship.x + side * 78;
+    const box = side > 0 ? { x0: x - 4, y0: SHIP.y - 2 - size, x1: x + w + 4, y1: SHIP.y - 2 + size } : { x0: x - w - 4, y0: SHIP.y - 2 - size, x1: x + 4, y1: SHIP.y - 2 + size };
+    if (box.x0 < 2 || box.x1 > W - 2) continue;
+    const reach = DROP.r + 10;
+    if (run.drops.some((d) => overlaps(box, { x0: d.x - reach, y0: d.y - reach, x1: d.x + reach, y1: d.y + reach }))) continue;
+    return { x, align: side > 0 ? 'left' : 'right', box, text, size };
+  }
+  return null;
 }
 
 /** Do two boxes touch? */

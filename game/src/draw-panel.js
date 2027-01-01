@@ -3,7 +3,7 @@
 // Small cyan labels, white values, yellow and orange for heat and score gain, the sector's own colour for its name.
 import { W, H, ZONES, MAX_HEAT, VENT, HEARTS, heatMultiplier } from './rules.js';
 import { secondsLeft } from './run.js';
-import { PANEL_H, newsShows } from './heat-score.js';
+import { PANEL_H, newsShows, clockLook } from './heat-score.js';
 import { letter, textWidth } from './draw-neon.js';
 import { drawArt, playArt } from './draw-cast.js';
 import { SKY } from './draw-scene.js';
@@ -40,11 +40,11 @@ export function drawPanel(ctx, run, clock) {
     ctx.beginPath(); ctx.roundRect(330 + hw + 14 + i * 13, vy - 13, 9, 26, 3); ctx.fill();
   }
 
+  // The countdown: in the last 10 s the brightest value here, swelling at every second.
   const left = secondsLeft(run);
-  const last = left <= 10;
-  const blink = last && Math.floor(clock * 4) % 2 === 0;
+  const look = clockLook(left);
   label('TIME', 640);
-  letter(ctx, String(Math.ceil(left)).padStart(2, '0'), 640, vy, 30, { fill: last ? ['#ffffff', '#ff4a5a'] : '#ffffff', alpha: blink ? 0.5 : 1 });
+  letter(ctx, String(Math.ceil(left)).padStart(2, '0'), 640, vy, look.size, look);
   // The sector: "2 OF 4" over its name; a new sector lights up here (and only here) for a moment.
   const fresh = run.zoneT < 2.5 && newsShows(run);
   label(`SECTOR ${run.zone + 1} OF ${ZONES.length}`, W - 20, 'right');

@@ -422,10 +422,42 @@ export function drawParticles(ctx, parts) {
   ctx.globalCompositeOperation = 'lighter';
   for (const p of parts) {
     const k = 1 - p.t / p.life;
+    if (p.piece) {
+      // A spinning shard of the alien's hull, in its own colours, hot at the edge.
+      const P = ALIEN_PAINT[p.tone] ?? ALIEN_PAINT.stalker;
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = Math.min(1, k * 2);
+      ctx.translate(p.x, p.y); ctx.rotate(p.t * p.spin);
+      ctx.fillStyle = P.base; ctx.strokeStyle = k > 0.5 ? '#ffe070' : P.rim; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-p.size, -p.size * 0.5); ctx.lineTo(p.size, -p.size * 0.2); ctx.lineTo(-p.size * 0.2, p.size * 0.7); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+      continue;
+    }
     const inks = SPARK[p.tone] ?? SPARK.hunter;
     ctx.globalAlpha = Math.max(0, k);
     ctx.fillStyle = inks[Math.floor((1 - k) * inks.length) % inks.length];
     ctx.beginPath(); ctx.arc(p.x, p.y, 2 + 4 * k, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** A kill's blast: a white flash of light that fades as a hot ring spreads out from it. */
+export function drawBlasts(ctx, blasts) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const b of blasts) {
+    const p = b.t / b.life, k = 1 - p;
+    const flash = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * (0.5 + 0.5 * p));
+    flash.addColorStop(0, `rgba(255,255,255,${k})`); flash.addColorStop(0.35, `rgba(255,200,90,${0.8 * k})`); flash.addColorStop(1, 'rgba(255,80,30,0)');
+    ctx.fillStyle = flash;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill();
+    ctx.globalAlpha = k;
+    ctx.strokeStyle = ALIEN_PAINT[b.kind]?.rim ?? '#ffd040';
+    ctx.lineWidth = 2 + 6 * k;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (0.3 + 0.9 * p), 0, 7); ctx.stroke();
+    ctx.globalAlpha = 1;
   }
   ctx.restore();
 }

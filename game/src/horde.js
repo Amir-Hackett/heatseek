@@ -46,12 +46,13 @@ export function spawnHorde(run) {
       const kind = kinds[r];
       const s = slotXY(run, c, r);
       if (underWraith(f, s.x, s.y)) continue;
-      // Warp in: each alien drops straight down its own column into rank, column by column.
+      // Warp in: each alien fades in just above its place, below the panel, and settles into rank, column by column.
+      const y = s.y - WARP_DROP;
       run.enemies.push({
         id: run.nextId++, kind, hp: HUNTERS[kind].hp + (run.zone === 3 ? 1 : 0), c, r,
-        x: s.x, y: -50 - r * 40,
-        state: 'enter', t: -order * 0.07, ex: s.x, ey: -50 - r * 40,
-        flash: 0, aim: 0, lane: 0, seed: run.rng.next(), turn: 0, turnT: 0, lx: s.x, ly: -50 - r * 40,
+        x: s.x, y,
+        state: 'enter', t: -order * 0.07, ex: s.x, ey: y,
+        flash: 0, aim: 0, lane: 0, seed: run.rng.next(), turn: 0, turnT: 0, lx: s.x, ly: y,
       });
       order++;
     }
@@ -61,6 +62,16 @@ export function spawnHorde(run) {
 }
 
 const ease = (p) => (p < 0 ? 0 : p > 1 ? 1 : p * p * (3 - 2 * p));
+
+/** How far above its place an alien warps in, and how long the warp (in and out) takes. */
+const WARP_DROP = 24, WARP_IN = 0.35, WARP_OUT = 0.3;
+/** How solid an alien is: fading in as it warps in, fading out as it makes way for the Wraith; 1 otherwise. An alien
+ *  is only hit once it is solid enough to be seen. */
+export function warpOf(e) {
+  if (e.state === 'enter') return Math.max(0, Math.min(1, e.t / WARP_IN));
+  if (e.state === 'flee') return Math.max(0, 1 - e.t / WARP_OUT);
+  return 1;
+}
 
 /** Move every hunter one step: enter, hold rank, dive, return. */
 export function moveHorde(run, dt) {
@@ -73,11 +84,12 @@ export function moveHorde(run, dt) {
     e.flash = Math.max(0, e.flash - dt);
     e.kick = Math.max(0, (e.kick ?? 0) - dt);
     const slot = slotXY(run, e.c, e.r);
-    // The horde makes way for the Wraith: ranks under its face fly up and out until it is gone.
+    // The horde makes way for the Wraith: ranks under its face warp out (and warp back in once it is gone).
     if ((e.state === 'hold' || e.state === 'enter') && underWraith(f, e.x, e.y)) { e.state = 'flee'; e.t = 0; }
     if (e.state === 'flee') {
-      e.y -= 460 * dt;
+      e.y -= 30 * dt;
     } else if (e.state === 'enter') {
+      if (e.ex === null) { e.ex = slot.x; e.ey = slot.y - WARP_DROP; }
       const p = ease(e.t / 1.25);
       e.x = e.ex + (slot.x - e.ex) * p;
       e.y = e.ey + (slot.y - e.ey) * p;
@@ -88,10 +100,43 @@ export function moveHorde(run, dt) {
     } else if (e.state === 'dive') {
       diveStep(run, e, dt, pace, slot);
     }
-    tilt(e, dt, run.ship);
   }
-  run.enemies = run.enemies.filter((e) => e.state !== 'flee' || e.y > -90);
+  spread(run, dt);
+  for (const e of run.enemies) tilt(e, dt, run.ship);
+  run.enemies = run.enemies.filter((e) => e.state !== 'flee' || e.t < WARP_OUT);
 }
+
+/**
+ * No alien stacks on another: an alien on the move that comes within a body of another eases aside, away from it;
+ * ranks stand fast, and a lancer keeps to the lane it showed. The step aside is kept in e.dodge and added to where
+ * its flight puts it, so it is hit where it is drawn.
+ */
+function spread(run, dt) {
+  const list = run.enemies;
+  for (const e of list) {
+    // A fleeing alien keeps its x (its flight does not set it afresh each step); a lunging lancer keeps its lane.
+    if (e.state === 'flee') continue;
+    if (e.kind === 'lancer' && e.state === 'dive' && e.lunged) { e.dodge = 0; continue; }
+    let want = 0;
+    {
+      for (const o of list) {
+        // Ranks stand fast, except to let a lunging lancer through.
+        if (o === e || warpOf(o) < 0.5 || (e.state === 'hold' && !(o.kind === 'lancer' && o.state === 'dive'))) continue;
+        const dx = e.x - o.x, dy = e.y - o.y;
+        // It keeps to the side it is already drawn on, so it never flips across the other.
+        const side = e.x + (e.dodge ?? 0) - o.x;
+        if (Math.abs(dx) < SPREAD.x && Math.abs(dy) < SPREAD.y) want += (side > 0 || (side === 0 && e.id > o.id) ? 1 : -1) * (SPREAD.x - Math.sign(side || 1) * dx);
+      }
+    }
+    want = Math.max(-SPREAD.x * 2, Math.min(SPREAD.x * 2, want));
+    // Against the screen's edge it steps aside the other way.
+    if (e.x + want > W - 40 || e.x + want < 40) want += want > 0 ? -2 * SPREAD.x : 2 * SPREAD.x;
+    e.dodge = (e.dodge ?? 0) + (want - (e.dodge ?? 0)) * Math.min(1, dt * 30);
+    e.x = Math.max(40, Math.min(W - 40, e.x + e.dodge));
+  }
+}
+/** The room each alien keeps round it, px (centre to centre). */
+const SPREAD = { x: 104, y: 86 };
 
 /** The hunters lock on: divers, and the whole horde once the fighter runs at x6 or hotter. Their eyes go white. */
 export function lockedOn(run, e) {
@@ -156,11 +201,11 @@ function diveStep(run, e, dt, pace, slot) {
   }
 }
 
+/** A diver gone off the bottom warps back in just above its place in rank, as a new alien does. */
 function returnToRank(e) {
   e.state = 'enter';
   e.t = 0;
-  e.ex = e.x;
-  e.ey = -60;
+  e.ex = null;
   e.lunged = false;
 }
 
@@ -224,8 +269,11 @@ export function huntShip(run, dt) {
     run.diveClock += zone.diveEvery;
     const divers = zone.divers + (run.ship.heat >= 4 ? 1 : 0);
     for (let i = 0; i < divers; i++) {
-      const pool = holding.filter((e) => e.state === 'hold');
+      let pool = holding.filter((e) => e.state === 'hold');
       if (!pool.length) break;
+      // After the first sector most dives come from the far side of the fighter, so they swoop across the middle.
+      const across = pool.filter((e) => (e.x - W / 2) * (run.ship.x - W / 2) < 0);
+      if (run.zone > 0 && across.length && run.rng.next() < 0.7) pool = across;
       peelOff(run, pool[run.rng.int(pool.length)]);
     }
   }
@@ -238,6 +286,11 @@ export function peelOff(run, e) {
   e.ex = e.x;
   e.ey = e.y;
   e.lane = Math.max(60, Math.min(W - 60, run.ship.x));
+  // Two lancers never share a lane: the second takes one beside it.
+  if (e.kind === 'lancer') {
+    const other = run.enemies.find((o) => o !== e && o.kind === 'lancer' && o.state === 'dive' && Math.abs(o.lane - e.lane) < 120);
+    if (other) e.lane = other.lane + (other.lane < W / 2 ? 130 : -130);
+  }
   e.aim = e.kind === 'stalker' ? (run.zone === 0 ? 1 : 2) : e.kind === 'husk' ? 3 : 0;
   e.lunged = false;
   run.events.push(e.kind === 'lancer' ? 'warn' : 'dive');

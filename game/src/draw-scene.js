@@ -1,9 +1,9 @@
 // The live scene from a run's state: the sector's nebula and its star, the formation, the Wraith, fire, the fighter.
 import { W, H, SHIP, VENT } from './rules.js';
-import { lockedOn } from './horde.js';
+import { lockedOn, warpOf } from './horde.js';
 import { strikeLine, arrival } from './wraith.js';
-import { placeMessages } from './heat-score.js';
-import { drawShip, drawAlien, drawWraith, drawBolt, drawHazard, drawHeatCore, drawVent, drawParticles } from './draw-cast.js';
+import { placeMessages, labelSpot } from './heat-score.js';
+import { drawShip, drawAlien, drawWraith, drawBolt, drawHazard, drawHeatCore, drawVent, drawParticles, drawBlasts } from './draw-cast.js';
 import { canvas, bloom, letter } from './draw-neon.js';
 
 // Near stars: soft points at two depths, drifting down over the painted sky.
@@ -117,7 +117,14 @@ export function drawRunScene(ctx, run, o = {}) {
   const glow = ship.heat >= 3 && !o.hideShip ? ship.heat / 8 : 0;
   for (const e of run.enemies) {
     // A hit jolts it upward for a moment (drawn only; it is hit where it stands).
+    // Warping in or out, it fades, with a flash of light where it appears.
+    const warp = warpOf(e);
+    if (warp <= 0) continue;
+    if (warp < 1 && e.state === 'enter') bloom(ctx, e.x, e.y, 70, '#c0a0ff', (1 - warp) * 0.8);
+    ctx.save();
+    ctx.globalAlpha = warp;
     drawAlien(ctx, e, e.x, e.y - (e.kick ?? 0) * 60, { locked: lockedOn(run, e), target, heat: o.hideShip ? 0 : ship.heat, t: clock });
+    ctx.restore();
     const near = glow * Math.max(0, 1 - Math.hypot(e.x - ship.x, e.y - SHIP.y) / 380);
     if (near > 0.02) bloom(ctx, e.x, e.y + 30, 60, '#ff7a20', near * 0.7);
   }
@@ -131,14 +138,15 @@ export function drawRunScene(ctx, run, o = {}) {
     if (ship.ventT > 0) drawVent(ctx, ship.x, SHIP.y - 6, VENT.fieldR, ship.ventT / VENT.fieldFor, clock);
     drawShip(ctx, ship.x, SHIP.y, { t: clock, heat: ship.heat, bank: ship.bank, blink: ship.inv > 0 && !run.over });
     // The multiplier rides beside the fighter, where the player is looking: it marks the player.
-    if (!run.over) {
-      const side = ship.x > W - 190 ? -1 : 1;
+    // It takes the side no heat core is on, and waits unseen while cores pass on both sides.
+    const spot = run.over ? null : labelSpot(run);
+    if (spot) {
       const hot = ship.heat >= 5;
-      const x = ship.x + side * 78;
-      letter(ctx, ship.heat ? `x${ship.heat + 1}` : 'YOU', x, SHIP.y - 2, ship.heat ? 26 : 18, { fill: hot ? ['#ffffff', '#ffb040'] : ship.heat ? '#ff8af0' : '#a0f8ff', align: side > 0 ? 'left' : 'right', weight: 0.22 });
+      letter(ctx, spot.text, spot.x, SHIP.y - 2, spot.size, { fill: hot ? ['#ffffff', '#ffb040'] : ship.heat ? '#ff8af0' : '#a0f8ff', align: spot.align, weight: 0.22 });
     }
   }
 
+  drawBlasts(ctx, run.blasts ?? []);
   drawParticles(ctx, run.particles);
   if (run.flash > 0) {
     ctx.globalAlpha = Math.min(0.5, run.flash * 1.6);

@@ -2,7 +2,7 @@
 import { RUN_SECONDS, ZONES, HUNTERS, HEARTS, SHIP, SHOT, VENT, DROP, HORDE, WRAITH, CLOSE_CALL_PX, W, H, zoneAt } from './rules.js';
 import { newShip, flyShip, autoFireCannon, ventHeat, heatUp, gapToShip } from './ship.js';
 import { wraithStirs, moveWraith, wraithDowned } from './wraith.js';
-import { spawnHorde, moveHorde, huntShip } from './horde.js';
+import { spawnHorde, moveHorde, huntShip, warpOf } from './horde.js';
 import { scoreHunter, scoreWraith, scoreCloseCall, scoreVent, scoreSurvivor, popup } from './heat-score.js';
 import { SPRITES, maskGap, hazardSprite, alienFrame, hitFrame, wraithMood } from './hulls.js';
 
@@ -13,7 +13,9 @@ export function newRun(seed, best = 0, attract = false) {
   const run = {
     seed, rng: makeRng(seed), t: 0, attract, zone: 0, zoneT: 0, wave: 0, nextId: 1,
     ship: newShip(), hearts: HEARTS, score: 0, best, newBest: false,
-    shots: [], enemies: [], hazards: [], drops: [], popups: [], particles: [],
+    shots: [], enemies: [], hazards: [], drops: [], popups: [], particles: [], blasts: [],
+    // Looks only (sparks, pieces): their own random stream, so effects never change how a run plays.
+    fx: makeRng(seed * 7 + 13),
     // A gentle opening: the first fire comes at 1.4 s, the first dive not before HORDE.calm, and two heat cells fall
     // to teach the heat before anything is aimed at the fighter.
     sparkClock: 1.4, diveClock: HORDE.calm, waveClock: 0, refillClock: HORDE.refill, lessons: 0, shake: 0, flash: 0,
@@ -93,7 +95,7 @@ function moveBolts(run, dt) {
     // Heat-seeking bolts: each bends toward the nearest alien just ahead of it (within SHOT.seek px to the side).
     let aim = null;
     for (const e of run.enemies) {
-      if (e.y > s.y - 10 || e.y < 20 || Math.abs(e.x - s.x) > SHOT.seek) continue;
+      if (e.y > s.y - 10 || e.y < 20 || warpOf(e) < 0.6 || Math.abs(e.x - s.x) > SHOT.seek) continue;
       if (!aim || s.y - e.y < s.y - aim.y) aim = e;
     }
     s.vx = aim ? Math.max(-SHOT.bend, Math.min(SHOT.bend, (aim.x - s.x) * 6)) : (s.vx ?? 0) * 0.9;
@@ -113,7 +115,7 @@ function moveBolts(run, dt) {
     }
     let hit = null;
     for (const e of run.enemies) {
-      if (e.y < 20) continue;
+      if (e.y < 20 || warpOf(e) < 0.6) continue;
       if (maskGap(shape, s.x, s.y, alienFrame(e), e.x, e.y, 1) <= 0) { hit = e; break; }
     }
     if (hit) {
@@ -134,8 +136,19 @@ function popHunter(run, e) {
   run.enemies = run.enemies.filter((o) => o !== e);
   const avg = HUNTERS[e.kind].drops;
   dropHeat(run, e.x, e.y, Math.floor(avg) + (run.rng.next() < avg % 1 ? 1 : 0));
-  burst(run, e.x, e.y, 16, 'hunter', 220);
+  kaboom(run, e.x, e.y, e.kind);
   run.events.push('pop');
+}
+
+/** A kill: a flash of light, a ring, sparks, the hull's own pieces flying and a jolt, all bigger the hotter the
+ *  fighter runs. */
+function kaboom(run, x, y, kind) {
+  const h = run.ship.heat;
+  run.blasts.push({ x, y, t: 0, life: 0.34 + 0.03 * h, r: 56 + 9 * h, kind });
+  if (run.blasts.length > 8) run.blasts.shift();
+  burst(run, x, y, 20 + 3 * h, 'hunter', 260 + 24 * h);
+  burst(run, x, y, 7 + Math.floor(h / 2), kind, 170 + 14 * h, true);
+  run.shake = Math.max(run.shake, 2.5 + h * 0.6);
 }
 
 /** Heat left in the sky as one core worth `n`. Never more than DROP.max cores at once: past that, the heat joins the
@@ -280,11 +293,15 @@ export function secondsLeft(run) {
   return Math.max(0, RUN_SECONDS - run.t);
 }
 
-function burst(run, x, y, n, tone, speed) {
+function burst(run, x, y, n, tone, speed, piece = false) {
+  const r = run.fx;
   for (let i = 0; i < n; i++) {
-    const a = run.rng.next() * Math.PI * 2;
-    const v = speed * (0.3 + run.rng.next() * 0.7);
-    run.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: 0.4 + run.rng.next() * 0.4, tone });
+    const a = r.next() * Math.PI * 2;
+    const v = speed * (0.3 + r.next() * 0.7);
+    const p = { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: 0.4 + r.next() * 0.4, tone };
+    // A piece of the hull: a shard that spins as it flies, and lasts a little longer.
+    if (piece) { p.piece = true; p.spin = (r.next() - 0.5) * 24; p.life += 0.3; p.size = 4 + r.next() * 5; }
+    run.particles.push(p);
   }
   if (run.particles.length > 320) run.particles.splice(0, run.particles.length - 320);
 }
@@ -296,6 +313,8 @@ function ageEffects(run, dt) {
   run.popups = run.popups.filter((p) => p.t < 0.9);
   for (const p of run.particles) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94; }
   run.particles = run.particles.filter((p) => p.t < p.life);
+  for (const b of run.blasts) b.t += dt;
+  run.blasts = run.blasts.filter((b) => b.t < b.life);
 }
 
 /** The seeded random stream (mulberry32): the same seed and inputs give the same run. */
